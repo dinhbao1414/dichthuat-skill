@@ -1,6 +1,6 @@
 ---
 name: dich-thuat
-description: "Dịch và hiệu đính đa ngôn ngữ cho văn bản, tài liệu, app và phụ đề. Chuyển thể SRT Trung sang bối cảnh Nhật, khóa ánh xạ và timecode. Dựng phim minh họa 16:9 với VOICEVOX Nhật, phụ đề Nhật–Việt, cảnh Toàn–Trung–Cận và nhạc nền theo diễn biến. Dựng timeline CapCut PC bằng capcut-mate, tranh Z-Image Turbo local và nhạc MusicVAE local."
+description: "Dịch và hiệu đính đa ngôn ngữ cho văn bản, tài liệu, app và phụ đề. Dựng tập phim minh họa 16:9 trên CapCut PC từ phim Trung, với ảnh tham chiếu đồng bộ nhân vật, thoại VOICEVOX Nhật, nhạc MusicVAE và phụ đề Nhật–Việt."
 ---
 
 # Dịch thuật đa ngôn ngữ
@@ -9,21 +9,12 @@ Thực hiện bản dịch hoàn chỉnh bằng khả năng ngôn ngữ của Co
 
 ## Dựng phim bằng CapCut PC
 
-Khi người dùng yêu cầu dựng phim chuyển thể, dựng tiếp một tập, hoặc xuất bản Yokohama như tập 02, thực hiện [quy trình phim 16:9](references/phim-16x9.md) theo đầu ra đã yêu cầu. Nếu người dùng chỉ yêu cầu timeline, dừng ở dự án chỉnh sửa được và QA, tuyệt đối không render MP4. Chế độ chỉ dịch SRT và chế độ xuất phụ đề dọc tiếp tục dùng các mục tương ứng bên dưới.
+- **Dựng bằng ảnh.** Dùng [quy trình DG VEO3 → CapCut PC](references/dg-veo3-capcut.md). Giữ bối cảnh, tên và tiền theo nguồn hoặc glossary đã chốt. Dùng bộ ảnh tham chiếu theo nhân vật và trang phục, ảnh 16:9 mới, thoại Nhật cố định giọng theo vai và hai track phụ đề. Chốt các khoảng cắt sau VOICEVOX, ripple tất cả track và kiểm phụ đề dài trong khung. Mặc định mỗi tập một draft chỉnh sửa được, kèm SRT Nhật, SRT Việt, QA và thời gian thực theo giai đoạn.
+- **Video gốc hoặc img2img local.** Khi người dùng chọn giữ hình video gốc, giữ track video nguồn với các lớp thoại và phụ đề riêng; dùng [quy trình phụ đề Nhật–Việt](references/mincho-ja-vi.md) cho bố cục chữ. Khi người dùng chọn chuyển khung hình gốc sang tranh màu trên máy, dùng [pipeline img2img local](references/source-img2img-local.md). Với yêu cầu Z-Image local hoặc giữ workflow Yokohama cũ, đọc [quy trình Z-Image 16:9](references/phim-16x9.md) và [CapCut PC qua capcut-mate](references/capcut-pc-timeline.md).
+- **Nhạc nền.** Mặc định dùng [MusicVAE local bằng CPU](references/musicvae-capcut.md) khi máy có đủ checkpoint, runtime và bộ mẫu. Đặt cue theo [diễn biến](references/nhac-theo-canh.md), giữ khoảng lặng có chủ đích và duck dưới lời. Khi thiếu thành phần, dựng bản thoại và ghi rõ mục còn thiếu. Khi người dùng chọn bắt buộc có nhạc, kiểm phần nhạc trước khi bàn giao. Yêu cầu không nhạc được ưu tiên.
+- **Ghép master.** Chỉ thực hiện khi được yêu cầu. Dùng [quy trình master](references/capcut-pc-master.md), giữ bản native hiện tại và đăng ký phiên bản mới. Bỏ thẻ “Còn tiếp / つづく / 未完待续” đứng riêng ở đuôi giữa các tập, bảo toàn câu thoại cuối, ripple đồng bộ và cập nhật mốc chương.
 
-Với nhạc nền, đọc [chọn và phối nhạc theo câu chuyện](references/nhac-theo-canh.md). Chọn điểm vào/ra theo thay đổi tình tiết và điểm nhìn, dùng khoảng lặng có chủ đích, ưu tiên nghe rõ thoại. Ghi lý do cho mỗi cue nhạc; không mặc định lấp mọi khoảng nghỉ bằng piano. Giữ lựa chọn chạy local của người dùng khi tạo ảnh hoặc âm thanh.
-
-Mặc định cho yêu cầu dựng hoặc dựng lại phim: tạo tranh bằng **Z-Image Turbo local**, phát triển nhạc bằng **MusicVAE local**, lắp timeline chỉnh sửa được trên **CapCut PC bằng capcut-mate local**. Đầu ra mặc định là **timeline CapCut PC, không tự render video**; chỉ xuất video khi người dùng yêu cầu rõ ràng; đọc [CapCut PC timeline](references/capcut-pc-timeline.md). Chỉ dùng plugin web hoặc xuất video khi người dùng yêu cầu lại rõ ràng. Đọc [MusicVAE và CapCut](references/musicvae-capcut.md). Không dùng `film.ps1 render`, `episode.py render` hoặc FFmpeg để dựng video cuối trong chế độ này; FFmpeg chỉ được chuẩn bị/kiểm tra media. Không nhập MP4 đã ghép phẳng rồi gọi là dựng lại. Kế thừa ánh xạ và thoại đã kiểm, dùng tranh mới; lưu riêng hình, thoại, nhạc, phụ đề có thể chỉnh sửa. Với yêu cầu toàn bộ series, inventory và trạng thái phải theo dõi đủ mọi tập cùng bản đầy đủ, không tự thu hẹp thành một tập thử.
-
-### Một phim, một timeline tổng
-
-Khi ghép nhiều tập, mặc định **bỏ thẻ kết “Còn tiếp / つづく / 未完待续”** để phim liền mạch theo lựa chọn của người dùng. Chỉ nhận diện thẻ đứng riêng ở cuối tập, không xóa câu thoại chứa các từ này. Cắt đuôi có thẻ và ripple đồng bộ mọi track, bảo toàn hết lời cuối và diễn biến trước thẻ; không chỉ ẩn phụ đề trong khi giữ nguyên khoảng dừng. Giữ source/master cũ, ghi khoảng cắt và cập nhật mốc chương. Chữ gắn cứng trong hình cũng phải loại ở đoạn kết. Dùng `scripts/trim_pc_endcards.py` với ledger đã đối chiếu và tên master phiên bản mới; không render.
-
-Khi người dùng chọn chuyển khung hình video gốc sang tranh màu (img2img), dùng [pipeline ảnh từ video chạy local](references/source-img2img-local.md): TransNetV2 phát hiện chuyển cảnh, chọn thêm khung theo thay đổi hình ảnh, Qwen3-VL local mô tả, Z-Image Turbo local chuyển màu, rồi dựng CapCut PC với thời gian đã ánh xạ theo thoại. Không yêu cầu Codex viết prompt cho từng ảnh. Giữ cache, kiểm contact sheet và chỉ sửa ngoại lệ. Mức 0,70 là preset thử đã chọn, không phải bảo đảm khóa khuôn mặt. Thử một tập tạo draft riêng; chỉ nhập vào master sau khi bản thử được chọn, không tự thay master đang chỉnh.
-
-Mặc định dựng **tất cả tập của cùng một phim nối tiếp trong một timeline tổng CapCut PC** để người dùng chỉnh sửa và, khi yêu cầu, render một lượt. Thư mục và draft từng tập là tài nguyên/bản trung gian để QA và phục hồi; không coi các project rời là đầu ra cuối của series. Với phim đang làm, ghép 37 tập đã dựng theo thứ tự 01–37; không tự tiếp tục sản xuất các tập đã được yêu cầu dừng.
-
-Tập mới đã QA được nối sau điểm kết thúc thực tế của bản master đang chỉnh sửa. Giữ các lớp ảnh Z-Image, keyframe/crop, thoại VOICEVOX, cue MusicVAE và phụ đề Nhật–Việt chỉnh sửa riêng; không dùng MP4 phẳng. Sao lưu và tạo phiên bản master mới trước khi cập nhật; lấy bản native hiện tại làm gốc, không xây lại phần người dùng đã chỉnh từ snapshot cũ. Ghi sổ tập, phiên bản nguồn và mốc bắt đầu/kết thúc để chống nối trùng. Chỉ tách project đầu ra theo tập khi người dùng yêu cầu. **Ghép timeline không đồng nghĩa được phép render**: chỉ export khi có yêu cầu xuất video rõ ràng. Đọc [quy trình master](references/capcut-pc-master.md).
+Dựng timeline tạo media và lớp native chỉnh sửa được. Theo dõi đủ tập được giao. Chỉ xuất MP4 khi người dùng yêu cầu; ở chế độ timeline, FFmpeg dùng để đọc, chuẩn bị và kiểm media.
 
 ## Xác định đầu ra
 

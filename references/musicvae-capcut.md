@@ -1,6 +1,13 @@
 # MusicVAE local và dựng CapCut
 
-Lựa chọn hiện tại: Z-Image Turbo local → VOICEVOX Nhật → MusicVAE local → **CapCut PC timeline, không render**. Ưu tiên [quy trình PC](capcut-pc-timeline.md). Tài liệu nhập/xuất web lịch sử chỉ là tài liệu lịch sử và chỉ áp dụng khi người dùng yêu cầu web hoặc xuất video trở lại. Không chạy trình render FFmpeg cũ. Chỉ đọc các skill plugin web và dùng connector web khi người dùng yêu cầu chế độ web rõ ràng; quy trình PC local không cần upload, session web hoặc đăng nhập plugin.
+MusicVAE sinh motif bằng TensorFlow.js **trên CPU**. Card NVIDIA và CUDA không phải điều kiện của bước nhạc. Dùng được với cả [ảnh DG VEO3](dg-veo3-capcut.md) và [ảnh Z-Image local](capcut-pc-timeline.md).
+
+## Chuẩn bị trên máy khác
+
+- Cài Node.js từ phiên bản 18 trở lên, Python có NumPy và FFmpeg. Trong thư mục runtime Node riêng, chạy `npm install --prefix <runtime_dir> @magenta/music@1.23.1`.
+- Tải bộ `mel_2bar_small` theo [hướng dẫn checkpoint Magenta.js](https://github.com/magenta/magenta-js/tree/master/music/checkpoints), giữ `config.json`, `weights_manifest.json` và đủ shard trong một thư mục local.
+- Chép thư mục bộ mẫu piano đã dùng và bốn mẫu `cello-A2.wav`, `violin-A3.wav`, `pizz-C3.wav`, `glock-C5.wav` cùng hồ sơ nguồn. Với piano, script đọc `Player_dyn1_rr1_012.wav` đến `Player_dyn1_rr1_026.wav` theo số chẵn.
+- Điền `musicvae.node`, `runtime`, `checkpoint`, `python_numpy`, `piano`, `samples` và `ffmpeg` theo đường dẫn máy trong `windows-runtime.json`. Chạy `python scripts/prepare_illustrated_score.py --check-only` từ thư mục skill. `ready` xác nhận đã tìm đủ thành phần để chạy. Nhánh DG dùng `--music auto` mặc định, `--music required` khi có yêu cầu bắt buộc, `--music off` để dựng chỉ có thoại.
 
 ## Chuẩn bị giọng và thời gian
 
@@ -12,7 +19,7 @@ Lựa chọn hiện tại: Z-Image Turbo local → VOICEVOX Nhật → MusicVAE 
 
 Checkpoint mel-2bar-small đang cài chỉ sinh giai điệu đơn âm 2 ô nhịp. Không gọi kết quả đó là cả bản phối dàn nhạc. Pipeline sau đó chọn motif có tiết tấu và âm vực phù hợp, chuyển giọng, tạo câu đáp/biến thể, bè bass, hợp âm rải, dây dài, nhạc cụ điểm và cadence. Ghi rõ phần model và phần arranger. Không thay motif bằng oscillator rồi gắn nhãn MusicVAE.
 
-`scripts/musicvae_arrange.py plan.json new_output_dir` chạy bằng Python có numpy. Plan gồm đường dẫn `timeline`, `dialogue`, `motifs`, `piano`, `samples`, `ffmpeg`; `cues` gồm `id, from, to, mood, motif_index, purpose` cùng tùy chọn bpm/intensity/target_rms_dbfs; `silence` gồm `from,to,purpose`. Mọi mốc plan là giây NGUỒN, tự warp theo timeline sau VOICEVOX. Không dùng mốc bản dựng làm mốc nguồn. Chọn cue theo sổ sự kiện và thông tin đã tiết lộ, không tự suy truyện từ từ khóa mood. Mẫu plan tập01 Tuyến đường trở về là ví dụ cấu trúc, không dùng lại thời gian/cảm xúc cho tập khác.
+`scripts/musicvae_arrange.py plan.json new_output_dir` chạy bằng Python có NumPy. Plan gồm đường dẫn `timeline`, `dialogue`, `motifs`, `piano`, `samples`, `ffmpeg`; `cues` gồm `id, from, to, mood, motif_index, purpose` cùng tùy chọn bpm/intensity/target_rms_dbfs; `silence` gồm `from,to,purpose`. Mặc định các mốc là giây nguồn và sẽ được warp theo VOICEVOX. Nhánh DG với `prepare_illustrated_score.py` đặt `timebase: edited`, dùng giây đã ripple. Chọn cue theo sổ sự kiện và thông tin đã tiết lộ.
 
 Moods hỗ trợ: anticipation, longing, memory, fragile, resolution, comedy, magic, mystery, threat, plan, suspicion, discovery, outro, sting. Dùng motif cố định cho nhân vật/quan hệ xuyên tập; đổi biến thể khi diễn biến thay đổi. Giữ khoảng lặng cho thông tin/câu chốt, không báo trước câu đáp bằng nhạc kết có hậu.
 
@@ -22,9 +29,9 @@ Sampler dùng WAV piano đã cài của Simon Dalzell/Ivy Audio/Versilian, cùng
 
 ## Dựng timeline CapCut PC
 
-Chạy scripts/prepare_pc_audio_package.py với timeline.json, score_dir và thư mục package mới để giữ từng câu thoại chỉnh sửa được. Package ghi đúng tệp nhạc đã fade/duck hoặc full stem khi cần; không nhập đồng thời clip thành phần và stem tổng.
+Nhánh DG dùng `prepare_illustrated_score.py` để chạy inference, phối nhạc và tách audio sau khi chốt nhịp. Với pipeline Z-Image, chạy `prepare_pc_audio_package.py` với `timeline.json`, `score_dir` và thư mục package mới. Package chọn tệp nhạc đã fade/duck hoặc stem đầy đủ nếu các cue chồng nhau.
 
-Sau khi QA tranh, chạy scripts/build_pc_timeline.py với thư mục tập, pc-audio-package.json và --check-only, rồi dựng/deploy theo [quy trình PC](capcut-pc-timeline.md). Giữ ảnh/thoại/nhạc/JA/VI thành các lớp native, font local và snapshot đầu vào. Không cần plugin upload hoặc tài khoản web cho bước này.
+Sau khi QA tranh, dùng builder phù hợp theo [quy trình DG](dg-veo3-capcut.md) hoặc [quy trình Z-Image](capcut-pc-timeline.md). Giữ ảnh, thoại, nhạc, JA/VI thành các lớp native, kèm font local và dữ liệu đầu vào đã chốt.
 
 Kiểm peak, độ dài, khoảng lặng và margin thoại–nhạc ở nơi thực sự có chồng âm; margin=null khi không có chồng âm không phải lỗi ducking. Ghi riêng tình trạng nghe duyệt. Dự án lưu thành công không đồng nghĩa đã kiểm trong UI hoặc xuất MP4.
 

@@ -5,6 +5,7 @@ import csv
 import hashlib
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import urllib.parse
@@ -12,6 +13,7 @@ import urllib.request
 import uuid
 
 SKILL = Path(__file__).resolve().parents[1]
+PICTURE_TRACKS = {'01 · Z-Image scenes', 'Tranh theo cảnh'}
 
 
 def read(p):
@@ -56,7 +58,7 @@ def rewrite(value, mapping):
     return value
 
 
-def local_paths(d):
+def local_paths(d, project=None):
     found = set()
     def scan(v):
         if isinstance(v, dict):
@@ -67,6 +69,14 @@ def local_paths(d):
                     if ':/' in x or ':\\' in x:
                         if not Path(x).is_file():
                             raise FileNotFoundError(x)
+                        found.add(x)
+                    elif x.startswith('##_draftpath_placeholder_'):
+                        match = re.fullmatch(r'##_draftpath_placeholder_[^/\\]+_##[/\\](.+)', x)
+                        if project is None or match is None:
+                            raise ValueError('Unsupported CapCut media placeholder: ' + x)
+                        candidate = (project / match[1]).resolve()
+                        if not candidate.is_relative_to(project) or not candidate.is_file():
+                            raise FileNotFoundError(candidate)
                         found.add(x)
                 if k == 'content' and isinstance(x, str):
                     try:
@@ -88,7 +98,11 @@ def rank(track):
              'TITLE · JA', 'TITLE · VI', 'Fiction notice']
     if name in names:
         return names.index(name)
-    if name.startswith('VOICE · '):
+    illustrated = {'Tranh theo cảnh': 0, 'Nền phụ đề': 1, 'Phụ đề Nhật': 2,
+                   'Phụ đề Việt': 3, 'Tên nhân vật': 4, 'Nhạc nền': 11}
+    if name in illustrated:
+        return illustrated[name]
+    if name.startswith(('VOICE · ', 'Thoại · ')):
         return 10
     if name.startswith('MUSIC · '):
         return 11
@@ -119,7 +133,7 @@ def validate(d):
             t = s['target_timerange']
             if t['start'] < 0 or t['duration'] <= 0 or t['start'] + t['duration'] > d['duration']:
                 raise ValueError('Segment outside timeline')
-            if tr['name'] == '01 · Z-Image scenes':
+            if tr['name'] in PICTURE_TRACKS:
                 pictures.append(t)
     cursor = 0
     for t in sorted(pictures, key=lambda x: x['start']):
@@ -142,6 +156,11 @@ def load_sources(manifest):
         mirrors = list((p / 'Timelines').glob('*/draft_content.json'))
         if len(mirrors) != 1 or read(mirrors[0]) != d:
             raise ValueError('Native/mirror disagreement: ' + str(p))
+        placeholders = {x: (p / re.split(r'_##[/\\]', x, maxsplit=1)[1]).resolve().as_posix()
+                        for x in local_paths(d, p) if x.startswith('##_draftpath_placeholder_')}
+        if placeholders:
+            d = rewrite(d, placeholders)
+            meta = rewrite(meta, placeholders)
         for key in ('group_container', 'relationships', 'keyframe_graph_list', 'time_marks', 'lyrics_effects'):
             if d.get(key):
                 raise ValueError('Unsupported advanced structure: ' + key)
@@ -186,20 +205,22 @@ def main():
     parser.add_argument('--check-only', action='store_true')
     parser.add_argument('--deploy', action='store_true')
     a = parser.parse_args()
-    cfg = read(SKILL / 'windows-runtime.json')['capcut_pc']
     manifest = read(a.manifest)
     out = Path(manifest['output']).resolve()
     name = manifest['name']
-    if not name.startswith('TDTV_') or any(c in name for c in '/\\:*?"<>|'):
-        raise ValueError('Installed deployer requires a safe TDTV_ project name')
-    native = Path(cfg['draft_root']) / name
-    if out.exists() or native.exists():
+    if not name.strip() or name.endswith((' ', '.')) or any(c in name for c in '/\\:*?"<>|'):
+        raise ValueError('Invalid master project name')
+    if out.exists():
         raise FileExistsError('Choose a new master version: ' + str(out))
     sources = load_sources(manifest)
     print(json.dumps({'preflight': 'passed', 'sources': len(sources), 'seconds': sum(x['content']['duration'] for x in sources) / 1e6,
                       'clips': sum(x['stats']['clips'] for x in sources)}, ensure_ascii=False), flush=True)
     if a.check_only:
         return
+    cfg = read(SKILL / 'windows-runtime.json')['capcut_pc']
+    native = Path(cfg['draft_root']) / name
+    if native.exists():
+        raise FileExistsError('Choose a new master version: ' + str(native))
     endpoint = urllib.parse.urlsplit(cfg['api'])
     if endpoint.scheme != 'http' or endpoint.hostname not in ('127.0.0.1', 'localhost', '::1'):
         raise ValueError('Loopback API required')

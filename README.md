@@ -1,15 +1,16 @@
 # dich-thuat
 
-Skill Codex cho dịch thuật, chuyển thể phụ đề Trung → Nhật, thoại VOICEVOX Nhật, phụ đề Nhật–Việt và dựng timeline CapCut PC bằng capcut-mate local.
+Skill Codex cho dịch thuật, chuyển thể phụ đề Trung → Nhật, thoại VOICEVOX Nhật, phụ đề Nhật–Việt và dựng timeline CapCut PC từ ảnh DG VEO3 hoặc pipeline ảnh local.
 
 ## Quy tắc đầu ra
 
 - Mặc định tạo timeline chỉnh sửa được trên CapCut PC; chỉ render khi người dùng yêu cầu rõ ràng.
-- Các tập của một phim nối theo thứ tự trong một timeline tổng. Giữ hình, thoại, nhạc và phụ đề trên các clip/track riêng.
+- Mỗi tập có draft riêng. Ghép timeline tổng khi được yêu cầu. Giữ hình, thoại, nhạc và phụ đề trên các clip/track riêng.
+- Tự tạo nhạc nền MusicVAE trên CPU khi máy có đủ thành phần. Có thể chọn bắt buộc tạo nhạc hoặc dựng bản thoại.
 - Bỏ thẻ cuối tập “Còn tiếp / つづく / 未完待续”, bảo toàn câu thoại cuối và ripple đồng bộ mọi track. Giữ kết phim.
 - Giữ master cũ và các chỉnh sửa native; kiểm nguồn, media, timecode và giao diện trước khi bàn giao.
 
-Hướng dẫn chính: [SKILL.md](SKILL.md). Quy trình PC: [timeline](references/capcut-pc-timeline.md), [master](references/capcut-pc-master.md), [MusicVAE](references/musicvae-capcut.md).
+Hướng dẫn chính: [SKILL.md](SKILL.md). Quy trình PC: [dựng ảnh DG VEO3](references/dg-veo3-capcut.md), [timeline local](references/capcut-pc-timeline.md), [master](references/capcut-pc-master.md), [MusicVAE](references/musicvae-capcut.md).
 
 ## Cài skill
 
@@ -23,7 +24,7 @@ Repo riêng tư cần quyền truy cập tài khoản GitHub. Nếu thư mục �
 
 Để dùng các script phim, sao chép `windows-runtime.example.json` thành `windows-runtime.json` rồi thay bằng đường dẫn thật. Tệp ví dụ không tự cài runtime và không tự mở rộng biến môi trường. `windows-runtime.json` được Git bỏ qua để giữ cấu hình riêng từng máy.
 
-Các thành phần tùy chế độ gồm Python và thư viện cần cho script, FFmpeg/FFprobe, VOICEVOX, Node.js/Magenta MusicVAE, checkpoint và bộ mẫu nhạc, Z-Image runtime/model, capcut-mate local và compatibility deployer cho CapCut PC. Runtime/model và `pc-deployer.exe` không nằm trong repo này; cần cài hoặc build riêng theo môi trường. Một số deployer có giới hạn tiền tố tên project, cần kiểm tra bản đang dùng.
+Nhánh DG VEO3 dùng app DG VEO3 Local API, Python có Pillow/pymediainfo, FFmpeg/FFprobe, VOICEVOX và thư viện draft trong source capcut-mate. Bước phối nhạc thêm Node.js/Magenta, checkpoint, NumPy và bộ mẫu theo [hướng dẫn MusicVAE](references/musicvae-capcut.md). Nhánh Z-Image local và ghép master qua API có runtime và deployer riêng. Các runtime, model và bộ mẫu lớn được cài trên từng máy.
 
 ## Nội dung repo
 

@@ -1,7 +1,7 @@
 """Arrange actual MusicVAE motifs into sample-based, scene-length stereo cues.
 Requires numpy; FFmpeg is used only to decode audio samples. Output is WAV/MIDI,
-never video. Narrative spotting is authored from verified events, not inferred
-from a mood keyword alone. All cue times in the plan are SOURCE seconds.
+never video. Narrative spotting is authored from verified events. Cue times
+default to source seconds; the illustrated workflow can supply edited seconds.
 """
 import argparse, hashlib, json, math, struct, subprocess, wave
 from pathlib import Path
@@ -138,6 +138,9 @@ def midi(path,events):
 def main():
  p=argparse.ArgumentParser();p.add_argument('plan',type=Path);p.add_argument('output',type=Path)
  a=p.parse_args();plan=read(a.plan);timeline=read(plan['timeline']);bank=read(plan['motifs']);out=a.output
+ timebase=plan.get('timebase','source')
+ if timebase not in ('source','edited'):raise ValueError('Invalid music timebase')
+ def edit_time(seconds):return float(seconds) if timebase=='edited' else warp(seconds,timeline)
  if bank.get('engine')!='MusicVAE' or not bank.get('checkpoint_sha256'):raise ValueError('Real inference provenance required')
  if len({c['id'] for c in plan['cues']})!=len(plan['cues']):raise ValueError('Duplicate cue IDs')
  if any(c['mood'] not in PROFILES or not c.get('purpose') or c['from']>=c['to'] for c in plan['cues']):raise ValueError('Invalid narrative cue')
@@ -154,13 +157,15 @@ def main():
   voice_envelope[end:tail]=np.maximum(voice_envelope[end:tail],np.linspace(1,0,tail-end))
  silence=np.ones(total,dtype=np.float32)
  for s in plan.get('silence',[]):
-  lo,hi=[round(warp(s[k],timeline)*RATE) for k in ('from','to')];silence[lo:hi]=0
+  lo,hi=[round(edit_time(s[k])*RATE) for k in ('from','to')]
+  if not 0<=lo<hi<=total:raise ValueError(f'Silence outside dialogue duration: {s}')
+  silence[lo:hi]=0
   fade=min(round(.35*RATE),lo,total-hi)
   if fade>0:
    silence[lo-fade:lo]=np.minimum(silence[lo-fade:lo],np.linspace(1,0,fade))
    silence[hi:hi+fade]=np.minimum(silence[hi:hi+fade],np.linspace(0,1,fade))
  for cue in plan['cues']:
-  start,end=[warp(cue[k],timeline) for k in ('from','to')];lo,hi=round(start*RATE),round(end*RATE)
+  start,end=[edit_time(cue[k]) for k in ('from','to')];lo,hi=round(start*RATE),round(end*RATE)
   if not 0<=lo<hi<=total:raise ValueError(f'Cue outside dialogue duration: {cue}')
   index=cue.get('motif_index',rank[0][1]);events,form=arrange(cue,bank['sequences'][index],end-start)
   if not any(e['origin']=='MusicVAE' for e in events):raise ValueError('Cue has no model motif notes')
@@ -204,9 +209,10 @@ def main():
  qa={'seconds':total/RATE,'rate':RATE,'channels_music':2,'sample_peak_dbfs':db(np.max(np.abs(score+voice[:,None]))),'music_at_silence_peak':float(np.max(np.abs(score[silence==0]),initial=0)),'minimum_dialogue_margin_db':min((x['margin_db'] for x in margins if x['margin_db'] is not None),default=None),'music_adjust_db':db(adjust),'master_gain_db':db(master),'cues':len(report),'actual_musicvae_inference':True,'listening_review':'not yet performed','dialogue_margins':margins}
  if qa['music_at_silence_peak']!=0 or qa['sample_peak_dbfs']> -2.49:raise ValueError('Audio QA failed')
  write(out/'QA-audio.json',qa)
- lines=['# Music spotting — MusicVAE local','', 'Motif do MusicVAE sinh; phối khí bằng sampler và các bè viết rõ trong arrangement.json. Chưa nghe duyệt cảm xúc.','', '| Cue | Nguồn (s) | Bản dựng (s) | Màu / motif | Chức năng kể chuyện |','|---|---|---|---|---|']
+ basis='Nguồn' if timebase=='source' else 'Mốc kế hoạch'
+ lines=['# Music spotting — MusicVAE local','', 'Motif do MusicVAE sinh; phối khí bằng sampler và các bè viết rõ trong arrangement.json. Chưa nghe duyệt cảm xúc.','', f'| Cue | {basis} (s) | Bản dựng (s) | Màu / motif | Chức năng kể chuyện |','|---|---|---|---|---|']
  for c in report:lines.append(f"| {c['id']} | {c['from']}–{c['to']} | {c['start']:.2f}–{c['end']:.2f} | {c['mood']} / {c['motif_index']} | {c['purpose'].replace('|','/')} |")
- lines+=['','## Khoảng lặng','']+[f"- {s['from']}–{s['to']}s nguồn: {s['purpose']}" for s in plan.get('silence',[])]
+ lines+=['','## Khoảng lặng','']+[f"- {s['from']}–{s['to']}s ({basis.lower()}): {s['purpose']}" for s in plan.get('silence',[])]
  lines+=['','## Nguồn','', '- MusicVAE API: https://magenta.github.io/magenta-js/music/classes/_music_vae_model_.musicvae.html','- VSCO2 CE samples (CC0): https://github.com/sgossner/VSCO-2-CE','- Piano: Simon Dalzell / Ivy Audio / Versilian Studios, Info.txt trong bộ mẫu local.']
  (out/'Music-spotting.md').write_text('\n'.join(lines)+'\n',encoding='utf8')
  print(json.dumps({k:v for k,v in qa.items() if k!='dialogue_margins'}))

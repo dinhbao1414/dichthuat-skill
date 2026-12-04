@@ -1,6 +1,6 @@
 # Một phim, một timeline tổng CapCut PC
 
-Đây là đầu ra mặc định của series: các tập nối tiếp theo thứ tự trên **một timeline**, ảnh/thoại/nhạc/phụ đề vẫn là clip native riêng. Draft từng tập là bản trung gian và bản phục hồi. Không render trong bước tạo/ghép master.
+Dùng khi người dùng yêu cầu ghép master: các tập nối tiếp theo thứ tự trên **một timeline**, ảnh/thoại/nhạc/phụ đề vẫn là clip native riêng. Draft từng tập là bản trung gian và bản phục hồi. Không render trong bước tạo/ghép master.
 
 ## Chọn nguồn và bảo toàn chỉnh sửa
 
@@ -9,7 +9,7 @@
 3. Nối theo duration thực tế của timeline đã giãn thoại. Dịch `target_timerange.start` của mọi clip cùng một offset; **không dịch** `source_timerange`, offset keyframe tương đối hoặc thời gian bên trong file WAV. Giữ crop, flip, hiệu ứng, font, âm lượng, trạng thái track và thứ tự layer. Đổi ID nội bộ đồng bộ để tránh va chạm.
 4. Giữ các đường dẫn media bền vững. Gói master sao chép và khử trùng ảnh/WAV/font bằng SHA-256; ghi provenance và kiểm hash. Không upload hoặc nhập MP4 phẳng.
 5. Ghi `master-ledger.json` và `chapters.csv`: tập, phiên bản nguồn, offset, duration, hash và điểm QA còn mở. Kiểm đủ số clip, phạm vi, phủ hình, đồng bộ thoại/sub, tham chiếu material và modern mirror. Kiểm số học không thay xem/nghe trong CapCut.
-6. Tạo project master có tên/phiên bản mới, đăng ký bằng deployer CapCut PC. Ví dụ `TDTV_MASTER_01-37_v1`. Không ghi đè project đang mở. Chỉ báo đã preview khi thực sự mở và kiểm UI.
+6. Tạo project master có tên/phiên bản mới, đăng ký bằng deployer CapCut PC. Ví dụ `Film_MASTER_01-04_v1`. Không ghi đè project đang mở. Chỉ báo đã preview khi thực sự mở và kiểm UI.
 
 ## Nối các tập tiếp theo
 
@@ -19,7 +19,7 @@ Không nối lại tập đã có. Muốn thay bản một tập trong master đ
 
 ## Công cụ
 
-`scripts/merge_pc_timelines.py` nhận manifest JSON với `name`, `output`, `sources` (mỗi mục có `episode`, `project`; tùy chọn `review`, `kind`, `ledger`). Runtime lấy từ `windows-runtime.json`. Công cụ chỉ hỗ trợ các track tạo bởi workflow phim này, từ chối cấu trúc nâng cao chưa bảo toàn được. Dùng `--check-only` trước và `--deploy` để đăng ký native. Công cụ tạo container qua `create_draft`/`save_draft` local của capcut-mate rồi ghép cấu trúc native, dùng cùng compatibility deployer; không có API render/export.
+`scripts/merge_pc_timelines.py` nhận manifest JSON với `name`, `output`, `sources` (mỗi mục có `episode`, `project`; tùy chọn `review`, `kind`, `ledger`). Hỗ trợ track từ workflow DG VEO3 và Z-Image của skill. Dùng `--check-only` để kiểm nguồn offline, rồi `--deploy` để đăng ký qua capcut-mate và compatibility deployer trong `windows-runtime.json`. Chọn tên phù hợp với quy tắc tiền tố của deployer đã cài.
 
 ```powershell
 $skillDir = Join-Path $env:USERPROFILE '.codex\skills\dich-thuat'

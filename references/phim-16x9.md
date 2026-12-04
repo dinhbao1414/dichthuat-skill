@@ -1,8 +1,8 @@
-# Dựng tập phim minh họa Nhật–Việt
+# Dựng tập phim minh họa Nhật–Việt bằng Z-Image local
 
-Mặc định tạo dự án **CapCut PC chỉnh sửa được**, khung 1920×1080, 25 fps, tranh Z-Image Turbo local, thoại VOICEVOX tiếng Nhật, nhạc MusicVAE local và hai lớp phụ đề Nhật–Việt. Thực hiện đến khi có timeline, media phụ thuộc, SRT và báo cáo QA theo [quy trình CapCut PC](capcut-pc-timeline.md). Không tự render, xuất MP4 hoặc upload CapCut web. Nếu người dùng yêu cầu xem trước bảng ánh xạ, giao đúng điểm duyệt đó trước.
+Với yêu cầu Z-Image local, tạo dự án **CapCut PC chỉnh sửa được**, khung 1920×1080, 25 fps, tranh Z-Image Turbo local, thoại VOICEVOX tiếng Nhật, nhạc MusicVAE local và hai lớp phụ đề Nhật–Việt. Thực hiện đến khi có timeline, media phụ thuộc, SRT và báo cáo QA theo [quy trình CapCut PC](capcut-pc-timeline.md). Không tự render, xuất MP4 hoặc upload CapCut web. Nếu người dùng yêu cầu xem trước bảng ánh xạ, giao đúng điểm duyệt đó trước.
 
-Các tập của cùng phim mặc định được nối theo thứ tự vào **một timeline tổng CapCut PC** để chỉnh sửa chung và xuất một lượt khi được yêu cầu. Các thư mục/draft riêng từng tập phục vụ chuẩn bị, QA và phục hồi. Khi nối tập mới, lấy master native hiện tại, giữ phần đã chỉnh sửa và tạo phiên bản mới; xem [quy trình master](capcut-pc-master.md). Không tự khởi động lại công việc sản xuất đã được người dùng dừng.
+Draft riêng từng tập phục vụ chỉnh sửa, QA và phục hồi. Với yêu cầu DG VEO3, dùng [workflow DG VEO3](dg-veo3-capcut.md). Chỉ nối các tập vào timeline tổng khi người dùng yêu cầu. Khi nối tập mới, lấy master native hiện tại, giữ phần đã chỉnh sửa và tạo phiên bản mới; xem [quy trình master](capcut-pc-master.md). Không tự khởi động lại công việc sản xuất đã được người dùng dừng.
 
 ## 1. Khôi phục tiếng Trung
 

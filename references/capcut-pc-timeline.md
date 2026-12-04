@@ -1,6 +1,8 @@
 # CapCut PC: chỉ tạo timeline chỉnh sửa được
 
-Đây là quy trình mặc định khi dựng hoặc dựng lại phim bằng skill: tạo timeline CapCut PC chỉnh sửa được, không tự render. Yêu cầu xuất video rõ ràng của người dùng mới mở bước export. Trong chế độ timeline, không gọi gen_video, Export, auto-render, film.ps1 render hay episode.py render. FFmpeg chỉ đọc nguồn, chuẩn bị WAV và kiểm media.
+Dùng cho quy trình Z-Image local hoặc tích hợp capcut-mate qua REST: tạo timeline CapCut PC chỉnh sửa được, không tự render. Yêu cầu xuất video rõ ràng của người dùng mới mở bước export. Trong chế độ timeline, không gọi gen_video, Export, auto-render, film.ps1 render hay episode.py render. FFmpeg chỉ đọc nguồn, chuẩn bị WAV và kiểm media.
+
+Với DG VEO3, đọc [quy trình dựng draft trực tiếp](dg-veo3-capcut.md).
 
 ## Runtime và nguồn API
 
@@ -28,7 +30,7 @@ API còn hỗ trợ video/sticker/effect/filter/mask/beauty/text style; các API
 3. Dùng scripts/build_pc_timeline.py trong skill; bản tại gốc series đang chạy được giữ để tái lập các phiên bản cũ. Chỉ 6 API authoring được allowlist; asset phục vụ bằng HTTP loopback có whitelist, HEAD/GET, tắt server sau khi tải xong. Không upload cloud.
 4. Sắp shots theo at, đổi mọi thời gian nguồn bằng cùng warp25fps, không dùng mốc nguồn trực tiếp trên TTS đã giãn. Track ảnh phủ kín từ0 đến hết, cue trong phạm vi, sub khớp nội dung và role của audio package.
 5. Lưu media phụ thuộc lâu dài vào TapNN/capcut-pc-vX/assets, thay đường dẫn cache trước khi deploy. Kiểm mọi file media tồn tại. Giữ fonts, provenance, api-calls.json, timeline-qa.json.
-6. Deploy bằng pc-deployer.exe được build từ Go compatibility/deployer của dự án tham khảo. Tên project là PREFIX_TapNN_ZImage_MusicVAE_vX; dùng prefix TDTV cho series hiện tại, tên riêng cho series khác. Sao lưu root_meta_info trước khi append; giữ dự án khác, từ chối ghi đè dự án đã có. CapCut9.x cần metadata và Timelines mirror phù hợp.
+6. Deploy bằng pc-deployer.exe được build từ Go compatibility/deployer của dự án tham khảo. Tên project là PREFIX_TapNN_ZImage_MusicVAE_vX; dùng prefix đúng cấu hình deployer hoặc tên series. Sao lưu root_meta_info trước khi append; giữ dự án khác, từ chối ghi đè dự án đã có. CapCut9.x cần metadata và Timelines mirror phù hợp.
 7. Mở dự án trong CapCut PC và kiểm duration, media online, crop, ký tự Nhật/Việt, thứ tự layer, nhạc/thoại. Nếu UI unavailable, ghi structure_validated_ui_review_pending; không đánh dấu đã xem/nghe. Không render để làm QA.
 
 ## Series và bàn giao
@@ -39,7 +41,7 @@ Portrait đơn dùng `solo portrait, unobstructed foreground, gaze directed left
 
 Builder hỗ trợ `crop_end` cho chuyển động máy chậm, mặc định bằng crop đầu nếu không có. Dùng push nhỏ có chủ đích, kiểm cả hai đầu và không cắt mặt/tay quan trọng. `flip_x` lưu bằng trường native `clip.flip.horizontal`, vẫn chỉnh được trong CapCut; tọa độ crop tính trên ảnh đã lật. Chỉ lật khi không đảo chi tiết trái/phải có ý nghĩa trong câu chuyện (ví dụ lời hứa đánh bi-a bằng tay trái). Giữ snapshot episode/audio package tại thời điểm dựng để truy nguồn phiên bản.
 
-Theo dõi đủ số tập được giao (series Tuyến đường trở về hiện tại là 78): nguồn, bản dịch, art QA, voice/music package, PC draft, UI QA và nghe duyệt. Không coi một tập mẫu là cả series. Mọi điểm chưa xác minh được ghi trong ledger và open-review.json, đưa vào snapshot/báo cáo dựng, không gắn cảnh báo vào phụ đề sạch. Đầu ra là project có ảnh/thoại/nhạc/text riêng; MP4 phẳng không thay được timeline. **Mặc định các tập của cùng phim nối vào một timeline tổng CapCut PC**, theo [quy trình master](capcut-pc-master.md). Draft từng tập là bản trung gian/khôi phục. Tập mới nối cuối master hiện tại, giữ chỉnh sửa đã có, lưu phiên bản và chống nối trùng. Không tự render; chỉ xuất một lượt khi người dùng yêu cầu.
+Theo dõi đủ số tập được giao: nguồn, bản dịch, art QA, voice/music package, PC draft, UI QA và nghe duyệt. Không coi một tập mẫu là cả series. Mọi điểm chưa xác minh được ghi trong ledger và open-review.json, đưa vào snapshot/báo cáo dựng, không gắn cảnh báo vào phụ đề sạch. Đầu ra là project có ảnh/thoại/nhạc/text riêng; MP4 phẳng không thay được timeline. Giao draft từng tập. Khi người dùng yêu cầu ghép, dùng [quy trình master](capcut-pc-master.md). Tập mới nối cuối master hiện tại, giữ chỉnh sửa đã có, lưu phiên bản và chống nối trùng. Không tự render; chỉ xuất một lượt khi người dùng yêu cầu.
 
 ## Lệnh dùng lại từ skill
 
