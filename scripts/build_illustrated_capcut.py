@@ -21,8 +21,7 @@ FRAME_US = 40_000
 FONT = Path(__file__).resolve().parents[1] / "assets/fonts/NotoSerifCJKjp-Bold.otf"
 ASSET_DIR = Path("Resources") / "Illustrated"
 SUBS = {
-    "ja": ("Phụ đề Nhật", 6.3, -0.53, (1.0, 1.0, 1.0)),
-    "vi": ("Phụ đề Việt", 6.0, -0.81, (0.99, 0.94, 0.83)),
+    "ja": ("Phụ đề Nhật", 7.8, -0.66, (1.0, 1.0, 1.0)),
 }
 
 
@@ -201,7 +200,9 @@ def build(args):
         for order, (title, _, _, _) in enumerate(SUBS.values(), 1):
             project.add_track(d.TrackType.text, title, relative_index=order)
         if edited["labels"]:
-            project.add_track(d.TrackType.text, "Tên nhân vật", relative_index=3)
+            project.add_track(
+                d.TrackType.text, "Tên nhân vật", relative_index=len(SUBS) + 1
+            )
         photos = {
             code: d.VideoMaterial(
                 str(assets[key]), width=w, height=h, material_type="photo"

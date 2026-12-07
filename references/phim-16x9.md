@@ -1,8 +1,8 @@
 # Dựng tập phim minh họa Nhật–Việt bằng Z-Image local
 
-Với yêu cầu Z-Image local, tạo dự án **CapCut PC chỉnh sửa được**, khung 1920×1080, 25 fps, tranh Z-Image Turbo local, thoại VOICEVOX tiếng Nhật, nhạc MusicVAE local và hai lớp phụ đề Nhật–Việt. Thực hiện đến khi có timeline, media phụ thuộc, SRT và báo cáo QA theo [quy trình CapCut PC](capcut-pc-timeline.md). Không tự render, xuất MP4 hoặc upload CapCut web. Nếu người dùng yêu cầu xem trước bảng ánh xạ, giao đúng điểm duyệt đó trước.
+Với yêu cầu Z-Image local, tạo dự án **CapCut PC chỉnh sửa được**, khung 1920×1080, 25 fps, tranh Z-Image Turbo local, thoại VOICEVOX tiếng Nhật, nhạc MusicVAE local và lớp phụ đề tiếng Nhật. Thực hiện đến khi có timeline, media phụ thuộc, SRT và báo cáo QA theo [quy trình CapCut PC](capcut-pc-timeline.md). Không tự render, xuất MP4 hoặc upload CapCut web. Nếu người dùng yêu cầu xem trước bảng ánh xạ, giao đúng điểm duyệt đó trước.
 
-Draft riêng từng tập phục vụ chỉnh sửa, QA và phục hồi. Với yêu cầu DG VEO3, dùng [workflow DG VEO3](dg-veo3-capcut.md). Chỉ nối các tập vào timeline tổng khi người dùng yêu cầu. Khi nối tập mới, lấy master native hiện tại, giữ phần đã chỉnh sửa và tạo phiên bản mới; xem [quy trình master](capcut-pc-master.md). Không tự khởi động lại công việc sản xuất đã được người dùng dừng.
+Draft riêng từng tập phục vụ chỉnh sửa, QA và phục hồi. Với dựng ảnh Muse2API, dùng [workflow Muse2API → CapCut PC](dg-veo3-capcut.md). Chỉ nối các tập vào timeline tổng khi người dùng yêu cầu. Khi nối tập mới, lấy master native hiện tại, giữ phần đã chỉnh sửa và tạo phiên bản mới; xem [quy trình master](capcut-pc-master.md). Không tự khởi động lại công việc sản xuất đã được người dùng dừng.
 
 ## 1. Khôi phục tiếng Trung
 
@@ -58,9 +58,9 @@ Dùng Python và thư viện đã cấu hình; xem lệnh PowerShell trong [CapC
 
 ## 5. Dựng timeline CapCut PC và nghiệm thu
 
-Dùng scripts/build_pc_timeline.py của skill với **thư mục tập** và package âm thanh cụ thể. Chạy --check-only để kiểm nguồn vào, rồi --deploy để thêm project vào CapCut PC. Công cụ chỉ gọi sáu API authoring local, chuyển mọi mốc nguồn qua cùng timeline 25 fps, giữ riêng ảnh/crop/keyframe, thoại theo vai, nhạc, phụ đề JA/VI và nhãn. Media và font được lưu bền vững; không nhập MP4 ghép phẳng.
+Dùng scripts/build_pc_timeline.py của skill với **thư mục tập** và package âm thanh cụ thể. Chạy --check-only để kiểm nguồn vào, rồi --deploy để thêm project vào CapCut PC. Công cụ chỉ gọi sáu API authoring local, chuyển mọi mốc nguồn qua cùng timeline 25 fps, giữ riêng ảnh/crop/keyframe, thoại theo vai, nhạc, phụ đề JA và nhãn. Media và font được lưu bền vững; không nhập MP4 ghép phẳng.
 
-Kiểm số cue, ID, nội dung, vai, thời gian, ảnh phủ kín, file media/font, audio hash, clip thừa/thiếu và mức âm thanh. QA số không thay nghe/xem. Trong CapCut PC, kiểm media online, chữ Nhật/Việt, bố cục phụ đề, crop đầu/cuối, thứ tự lớp, cách đọc tên/số, vào/ra nhạc và câu kết. Nếu không mở được UI, ghi structure_validated_ui_review_pending; không báo đã xem/nghe.
+Kiểm số cue, ID, nội dung, vai, thời gian, ảnh phủ kín, file media/font, audio hash, clip thừa/thiếu và mức âm thanh. QA số không thay nghe/xem. Trong CapCut PC, kiểm media online, chữ Nhật, bố cục phụ đề, crop đầu/cuối, thứ tự lớp, cách đọc tên/số, vào/ra nhạc và câu kết. Nếu không mở được UI, ghi structure_validated_ui_review_pending; không báo đã xem/nghe.
 
 Bàn giao đường dẫn project CapCut PC, thư mục media, phụ đề và báo cáo cùng các điểm chưa xác minh. Với series, theo dõi đủ số tập được giao và phân biệt source/translation/art/audio/native draft/UI/listening; một tập mẫu không phải cả series.
 

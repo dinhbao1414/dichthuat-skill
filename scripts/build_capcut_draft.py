@@ -12,7 +12,7 @@ def read(p):return json.loads(Path(p).read_text('utf-8-sig'))
 def write(p,x):Path(p).write_text(json.dumps(x,ensure_ascii=False,indent=2),encoding='utf8')
 def prepare(config,output):
  c=read(config);project=read(c['manifest']);timeline=read(c['timeline']);score=read(c['arrangement'])
- if len(project['lines'])!=len(timeline) or any(any(str(row.get(k))!=str(q.get(k)) for k in ('id','ja','vi','role')) for row,q in zip(project['lines'],timeline)):
+ if len(project['lines'])!=len(timeline) or any(any(str(row.get(k))!=str(q.get(k)) for k in ('id','ja','role')) for row,q in zip(project['lines'],timeline)):
   raise ValueError('Manifest dialogue differs from prepared voice/subtitle timeline; prepare audio again')
  base=Path(c['manifest']).resolve().parent;out=Path(output).resolve();out.mkdir(parents=True,exist_ok=False)
  with wave.open(c['dialogue'],'rb') as f:seconds=f.getnframes()/f.getframerate()
@@ -84,23 +84,22 @@ def build(bundle_path,map_path):
   apply(apply_text,tag,content=content,start_ms=start,duration_ms=end-start,layout={'position_x':0,'position_y':y,'layer':layer},text_style={'font':selected_font,'font_size':size,'alignment':1,'text_color':'#FFFFFFFF','border_color':'#000000FF','border_width':.1,'border_alpha':1})
  local_font=Path(__file__).resolve().parents[1]/'assets/fonts/NotoSerifCJKjp-Bold.otf'
  for q in b['timeline']:
-  for lang,y,px,layer in [('ja',-.622,64,2),('vi',-.757,46,3)]:
+  for lang,y,px,layer in [('ja',-.69,76,2)]:
    s=px
    while ImageFont.truetype(str(local_font),s).getlength(q[lang])>1730 and s>25:s-=1
    text(q[lang],q['a']*40,q['b']*40,s/10.6667,y,layer,'subtitle-'+str(q['id'])+'-'+lang)
  for label in b['labels']:
   start,end=[warp(round(label[k]*25),b['timeline'])*40 for k in ('from','to')]
-  text(label['ja'],start,end,4.3,.84,4,'label-ja');text(label['vi'],start,end,3.2,.73,5,'label-vi')
+  text(label['ja'],start,end,4.3,.84,4,'label-ja')
  if b['fiction']:
   text('本作はフィクションです。',0,b['duration_ms'],1.9,-.90,6,'fiction-ja')
-  text('Đây là câu chuyện hư cấu.',0,b['duration_ms'],1.9,-.95,7,'fiction-vi')
  # Independent checks of delivered content/timing, beyond the builder structure.
  segments=draft['segments'];types={k:sum(s['type']==k for s in segments) for k in ('VIDEO','AUDIO','TEXT')}
- if types['TEXT']!=len(b['timeline'])*2+len(b['labels'])*2+(2 if b['fiction'] else 0):raise ValueError('Missing editable text')
+ if types['TEXT']!=len(b['timeline'])+len(b['labels'])+(1 if b['fiction'] else 0):raise ValueError('Missing editable text')
  for s in segments:
   if s['type']=='DRAFT':continue
   t=s['timeline'];assert 0<=t['start.ms']<t['start.ms']+t['duration.ms']<=b['duration_ms']
- report={'validated_local_structure':True,'counts':types,'duration_ms':b['duration_ms'],'editable_bilingual_cues':len(b['timeline']),'source_audio_ranges_checked':True,'warnings':sorted(set(warnings)),'visual_preview':'pending CapCut browser','export':'not performed','records':records}
+ report={'validated_local_structure':True,'counts':types,'duration_ms':b['duration_ms'],'editable_cues':len(b['timeline']),'source_audio_ranges_checked':True,'warnings':sorted(set(warnings)),'visual_preview':'pending CapCut browser','export':'not performed','records':records}
  write(out/'draft-prepush.json',draft);write(out/'draft-local-QA.json',report)
  print(json.dumps({k:v for k,v in report.items() if k not in ('records','warnings')}))
 if __name__=='__main__':

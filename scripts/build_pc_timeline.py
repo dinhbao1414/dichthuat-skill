@@ -50,7 +50,7 @@ def main():
     for resource in ['assets/scrim.png','assets/fonts/NotoSerifCJKjp-Bold.otf']:
         if not (SKILL/resource).is_file():p.error('Missing skill resource: '+resource)
     base=a.episode.resolve();project=read(base/'episode.json');pkg=read(a.audio_package);timeline=read(pkg['timeline']);total=round(pkg['seconds']*1e6)
-    if len(project['lines'])!=len(timeline) or any(any(str(x.get(k))!=str(y.get(k)) for k in ('id','ja','vi','role')) for x,y in zip(project['lines'],timeline)):raise ValueError('Audio/text manifest mismatch')
+    if len(project['lines'])!=len(timeline) or any(any(str(x.get(k))!=str(y.get(k)) for k in ('id','ja','role')) for x,y in zip(project['lines'],timeline)):raise ValueError('Audio/text manifest mismatch')
     # Fail before creating API drafts or output directories if dependencies are incomplete.
     pre_shots=sorted(project['shots'],key=lambda s:s['at'])
     pre_starts=[warp(round(s['at']*25),timeline)*40000 for s in pre_shots]
@@ -124,14 +124,14 @@ def main():
             payload={'draft_url':draft,'captions':json.dumps(rows,ensure_ascii=False),'font_size':size,'text_color':'#FFFFFF','border_color':'#141A22','border_width':6,'alignment':1,'line_max_width':.90,'transform_y':y*1080,'has_shadow':True,'shadow_info':{'shadow_alpha':.7,'shadow_color':'#000000','shadow_diffuse':7,'shadow_distance':2,'shadow_angle':-45}}
             r=call('add_captions',payload);tracks[r['track_id']]=name
             for tid in r['text_ids']:text_ids[tid]=name
-        for lang,size,y in [('ja',15,-.62),('vi',12,-.78)]:
+        for lang,size,y in [('ja',18,-.70)]:
             rows=[{'start':q['a']*40000,'end':q['b']*40000,'text':q[lang],'font_size':size} for q in timeline]
             captions(rows,'SUB · '+lang.upper(),size,y)
-        for lang,size,y in [('ja',16,.77),('vi',12,.62)]:
+        for lang,size,y in [('ja',16,.77)]:
             rows=[{'start':us(q['from']),'end':min(total,us(q['to'])),'text':q[lang],'font_size':size} for q in project.get('labels',[])]
             if rows:captions(rows,'TITLE · '+lang.upper(),size,y)
         if project.get('fiction'):
-            captions([{'start':0,'end':total,'text':'本作はフィクションです。 · Đây là câu chuyện hư cấu.','font_size':7}],'Fiction notice',7,-.94)
+            captions([{'start':0,'end':total,'text':'本作はフィクションです。','font_size':7}],'Fiction notice',7,-.94)
         call('save_draft',{'draft_url':draft})
         saved=UP/'output/draft'/ident
         content=read(saved/'draft_content.json');meta=read(saved/'draft_meta_info.json')
@@ -166,7 +166,7 @@ def main():
             t=s['target_timerange']
             if t['start']<0 or t['duration']<=0 or t['start']+t['duration']>total+100:raise ValueError('Segment beyond timeline')
         write(out/'draft_content.json',content);write(out/'draft_meta_info.json',meta)
-        report={'status':'structure_validated_ui_review_pending','mode':'timeline only; no video rendering','api_source':'https://github.com/Hommy-master/capcut-mate','draft_id':ident,'seconds':total/1e6,'shots':len(shots),'voice_clips':len(pkg['dialogue']),'music_cues':len(pkg['music']),'bilingual_cues':len(timeline),'tracks':tracks,'media_paths_verified':True,'subtitle_font':'Local Noto Serif CJK JP Bold; native appearance pending UI review'}
+        report={'status':'structure_validated_ui_review_pending','mode':'timeline only; no video rendering','api_source':'https://github.com/Hommy-master/capcut-mate','draft_id':ident,'seconds':total/1e6,'shots':len(shots),'voice_clips':len(pkg['dialogue']),'music_cues':len(pkg['music']),'subtitle_cues':len(timeline),'tracks':tracks,'media_paths_verified':True,'subtitle_font':'Local Noto Serif CJK JP Bold; native appearance pending UI review'}
         if a.deploy:
             root=a.draft_root
             exe=a.deployer

@@ -2,7 +2,7 @@
 
 Dùng cho quy trình Z-Image local hoặc tích hợp capcut-mate qua REST: tạo timeline CapCut PC chỉnh sửa được, không tự render. Yêu cầu xuất video rõ ràng của người dùng mới mở bước export. Trong chế độ timeline, không gọi gen_video, Export, auto-render, film.ps1 render hay episode.py render. FFmpeg chỉ đọc nguồn, chuẩn bị WAV và kiểm media.
 
-Với DG VEO3, đọc [quy trình dựng draft trực tiếp](dg-veo3-capcut.md).
+Với dựng ảnh Muse2API, đọc [quy trình dựng draft trực tiếp](dg-veo3-capcut.md).
 
 ## Runtime và nguồn API
 
@@ -17,7 +17,7 @@ Lấy schema thật từ /openapi.json. Tại lần kiểm 2026-11-29 có 40 end
 - create_draft: width/height; trả draft_url chứa draft_id. URL cloud-shaped chỉ là định danh của thư viện, mọi lời gọi tác vụ này vẫn tới loopback.
 - add_images: image_infos là chuỗi JSON của image_url,width,height,start,end. Thời gian microsecond. Một lần gọi tạo một track ảnh có nhiều segment.
 - add_audios: audio_infos là chuỗi JSON của audio_url,start,end,duration,volume. Tách clip thoại theo vai; nhạc cue riêng có thể chỉnh sửa. Không nhập cả stem đầy đủ cùng clip thành phần.
-- add_captions: captions là chuỗi JSON của text,start,end,font_size. Tách track JA và VI. Font local phải được gắn cả material lẫn style lồng trong content; kiểm glyph thật trong CapCut.
+- add_captions: captions là chuỗi JSON của text,start,end,font_size. Chỉ dùng track phụ đề Nhật (JA). Font local phải được gắn cả material lẫn style lồng trong content; kiểm glyph thật trong CapCut.
 - add_keyframes: keyframes là chuỗi JSON của segment_id,property,offset,value. offset tương đối với segment, đơn vị microsecond. Dùng UNIFORM_SCALE, KFTypePositionX, KFTypePositionY; không dùng cú pháp position.x/time giả định.
 - save_draft: ghi draft_content và draft_meta_info vào output/draft. Chưa có nghĩa đã deploy hoặc kiểm UI.
 
@@ -31,7 +31,7 @@ API còn hỗ trợ video/sticker/effect/filter/mask/beauty/text style; các API
 4. Sắp shots theo at, đổi mọi thời gian nguồn bằng cùng warp25fps, không dùng mốc nguồn trực tiếp trên TTS đã giãn. Track ảnh phủ kín từ0 đến hết, cue trong phạm vi, sub khớp nội dung và role của audio package.
 5. Lưu media phụ thuộc lâu dài vào TapNN/capcut-pc-vX/assets, thay đường dẫn cache trước khi deploy. Kiểm mọi file media tồn tại. Giữ fonts, provenance, api-calls.json, timeline-qa.json.
 6. Deploy bằng pc-deployer.exe được build từ Go compatibility/deployer của dự án tham khảo. Tên project là PREFIX_TapNN_ZImage_MusicVAE_vX; dùng prefix đúng cấu hình deployer hoặc tên series. Sao lưu root_meta_info trước khi append; giữ dự án khác, từ chối ghi đè dự án đã có. CapCut9.x cần metadata và Timelines mirror phù hợp.
-7. Mở dự án trong CapCut PC và kiểm duration, media online, crop, ký tự Nhật/Việt, thứ tự layer, nhạc/thoại. Nếu UI unavailable, ghi structure_validated_ui_review_pending; không đánh dấu đã xem/nghe. Không render để làm QA.
+7. Mở dự án trong CapCut PC và kiểm duration, media online, crop, ký tự Nhật, thứ tự layer, nhạc/thoại. Nếu UI unavailable, ghi structure_validated_ui_review_pending; không đánh dấu đã xem/nghe. Không render để làm QA.
 
 ## Series và bàn giao
 

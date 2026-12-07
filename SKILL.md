@@ -1,6 +1,6 @@
 ---
 name: dich-thuat
-description: "Dịch và hiệu đính đa ngôn ngữ cho văn bản, tài liệu, app và phụ đề. Dựng tập phim minh họa 16:9 trên CapCut PC từ phim Trung, với ảnh tham chiếu đồng bộ nhân vật, thoại VOICEVOX Nhật, nhạc MusicVAE và phụ đề Nhật–Việt."
+description: "Dịch và hiệu đính đa ngôn ngữ cho văn bản, tài liệu, app và phụ đề. Dựng tập phim minh họa 16:9 trên CapCut PC từ phim Trung, với ảnh tham chiếu đồng bộ nhân vật, thoại VOICEVOX Nhật, nhạc MusicVAE và phụ đề Nhật."
 ---
 
 # Dịch thuật đa ngôn ngữ
@@ -9,12 +9,18 @@ Thực hiện bản dịch hoàn chỉnh bằng khả năng ngôn ngữ của Co
 
 ## Dựng phim bằng CapCut PC
 
-- **Dựng bằng ảnh.** Dùng [quy trình DG VEO3 → CapCut PC](references/dg-veo3-capcut.md). Giữ bối cảnh, tên và tiền theo nguồn hoặc glossary đã chốt. Dùng bộ ảnh tham chiếu theo nhân vật và trang phục, ảnh 16:9 mới, thoại Nhật cố định giọng theo vai và hai track phụ đề. Chốt các khoảng cắt sau VOICEVOX, ripple tất cả track và kiểm phụ đề dài trong khung. Mặc định mỗi tập một draft chỉnh sửa được, kèm SRT Nhật, SRT Việt, QA và thời gian thực theo giai đoạn.
+- **Dựng bằng ảnh.** Dùng [quy trình Muse2API → CapCut PC](references/dg-veo3-capcut.md) (`scripts/muse2api_images.py`). Giữ bối cảnh, tên và tiền theo nguồn hoặc glossary đã chốt. Dùng bộ ảnh tham chiếu theo nhân vật và trang phục, ảnh 16:9 mới (2K `2048×1152`), thoại Nhật cố định giọng theo vai và track phụ đề Nhật. Chốt các khoảng cắt sau VOICEVOX, ripple tất cả track và kiểm phụ đề dài trong khung. Mặc định mỗi tập một draft chỉnh sửa được, kèm SRT Nhật, QA và thời gian thực theo giai đoạn.
 - **Video gốc hoặc img2img local.** Khi người dùng chọn giữ hình video gốc, giữ track video nguồn với các lớp thoại và phụ đề riêng; dùng [quy trình phụ đề Nhật–Việt](references/mincho-ja-vi.md) cho bố cục chữ. Khi người dùng chọn chuyển khung hình gốc sang tranh màu trên máy, dùng [pipeline img2img local](references/source-img2img-local.md). Với yêu cầu Z-Image local hoặc giữ workflow Yokohama cũ, đọc [quy trình Z-Image 16:9](references/phim-16x9.md) và [CapCut PC qua capcut-mate](references/capcut-pc-timeline.md).
 - **Nhạc nền.** Mặc định dùng [MusicVAE local bằng CPU](references/musicvae-capcut.md) khi máy có đủ checkpoint, runtime và bộ mẫu. Đặt cue theo [diễn biến](references/nhac-theo-canh.md), giữ khoảng lặng có chủ đích và duck dưới lời. Khi thiếu thành phần, dựng bản thoại và ghi rõ mục còn thiếu. Khi người dùng chọn bắt buộc có nhạc, kiểm phần nhạc trước khi bàn giao. Yêu cầu không nhạc được ưu tiên.
 - **Ghép master.** Chỉ thực hiện khi được yêu cầu. Dùng [quy trình master](references/capcut-pc-master.md), giữ bản native hiện tại và đăng ký phiên bản mới. Bỏ thẻ “Còn tiếp / つづく / 未完待续” đứng riêng ở đuôi giữa các tập, bảo toàn câu thoại cuối, ripple đồng bộ và cập nhật mốc chương.
 
 Dựng timeline tạo media và lớp native chỉnh sửa được. Theo dõi đủ tập được giao. Chỉ xuất MP4 khi người dùng yêu cầu; ở chế độ timeline, FFmpeg dùng để đọc, chuẩn bị và kiểm media.
+
+### Checklist kỹ thuật bắt buộc (tránh ngắt quãng & lỗi draft)
+
+1. **Nhịp thoại liền mạch (chống khoảng lặng dài):** Sau `prepare_capcut_audio.py`, siết mốc kết thúc của mỗi dòng trong `source.zh.srt` về `min(orig_b, a + samples/24000 + 0.15)` rồi cắt toàn bộ khoảng trống giữa câu `> 0.75s` trong `edit.json` (`[b + 0.25, next_a - 0.25]`), chạy `illustrated_timeline.py` và đảm bảo `gap_review_seconds: []`.
+2. **Nhạc nền MusicVAE (`--music required`):** Đảm bảo `windows-runtime.json` có đủ block `musicvae` (`tools/musicvae/{runtime,checkpoint,piano,samples}`) và `scripts/prepare_illustrated_score.py --check-only` trả `"music": "ready"`. Mọi `cues` trong `spotting.json` phải dùng mốc giây **sau khi cắt** (`edited` timeline).
+3. **Ghép nhiều tập mở được trên CapCut PC:** Khi gộp nhiều draft, luôn khởi tạo khung bằng `DraftFolder(...).create_draft(...)` để có đủ `Timelines/project.json`, `draft_info.json` + `draft_content.json` ở cả thư mục gốc lẫn `Timelines/<tid>/`, `new_version: "187.0.0"`, loại trùng `materials` ID và đồng bộ `draft_id` giữa `draft_meta_info.json` và `root_meta_info.json`.
 
 ## Xác định đầu ra
 

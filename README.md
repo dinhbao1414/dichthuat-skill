@@ -1,6 +1,6 @@
 # dich-thuat
 
-Skill Codex cho dịch thuật, chuyển thể phụ đề Trung → Nhật, thoại VOICEVOX Nhật, phụ đề Nhật–Việt và dựng timeline CapCut PC từ ảnh DG VEO3 hoặc pipeline ảnh local.
+Skill Codex cho dịch thuật, chuyển thể phụ đề Trung → Nhật, thoại VOICEVOX Nhật, phụ đề Nhật–Việt và dựng timeline CapCut PC từ ảnh Muse2API hoặc pipeline ảnh local.
 
 ## Quy tắc đầu ra
 
@@ -10,7 +10,7 @@ Skill Codex cho dịch thuật, chuyển thể phụ đề Trung → Nhật, tho
 - Bỏ thẻ cuối tập “Còn tiếp / つづく / 未完待续”, bảo toàn câu thoại cuối và ripple đồng bộ mọi track. Giữ kết phim.
 - Giữ master cũ và các chỉnh sửa native; kiểm nguồn, media, timecode và giao diện trước khi bàn giao.
 
-Hướng dẫn chính: [SKILL.md](SKILL.md). Quy trình PC: [dựng ảnh DG VEO3](references/dg-veo3-capcut.md), [timeline local](references/capcut-pc-timeline.md), [master](references/capcut-pc-master.md), [MusicVAE](references/musicvae-capcut.md).
+Hướng dẫn chính: [SKILL.md](SKILL.md). Cài đặt nhanh trên máy mới (1-lệnh cho AI): [SETUP_NEW_MACHINE_AI.md](SETUP_NEW_MACHINE_AI.md). Quy trình PC: [dựng ảnh Muse2API](references/dg-veo3-capcut.md), [timeline local](references/capcut-pc-timeline.md), [master](references/capcut-pc-master.md), [MusicVAE](references/musicvae-capcut.md).
 
 ## Cài skill
 
@@ -24,7 +24,7 @@ Repo riêng tư cần quyền truy cập tài khoản GitHub. Nếu thư mục �
 
 Để dùng các script phim, sao chép `windows-runtime.example.json` thành `windows-runtime.json` rồi thay bằng đường dẫn thật. Tệp ví dụ không tự cài runtime và không tự mở rộng biến môi trường. `windows-runtime.json` được Git bỏ qua để giữ cấu hình riêng từng máy.
 
-Nhánh DG VEO3 dùng app DG VEO3 Local API, Python có Pillow/pymediainfo, FFmpeg/FFprobe, VOICEVOX và thư viện draft trong source capcut-mate. Bước phối nhạc thêm Node.js/Magenta, checkpoint, NumPy và bộ mẫu theo [hướng dẫn MusicVAE](references/musicvae-capcut.md). Nhánh Z-Image local và ghép master qua API có runtime và deployer riêng. Các runtime, model và bộ mẫu lớn được cài trên từng máy.
+Nhánh dựng ảnh dùng **Muse2API** tích hợp sẵn tại `./muse2api` (`scripts/muse2api_images.py`), Python có Pillow/pymediainfo, FFmpeg/FFprobe, VOICEVOX và thư viện draft trong source capcut-mate. Bước phối nhạc thêm Node.js/Magenta, checkpoint, NumPy và bộ mẫu theo [hướng dẫn MusicVAE](references/musicvae-capcut.md). Nhánh Z-Image local và ghép master qua API có runtime và deployer riêng. Các runtime, model và bộ mẫu lớn được cài trên từng máy.
 
 ## Nội dung repo
 
