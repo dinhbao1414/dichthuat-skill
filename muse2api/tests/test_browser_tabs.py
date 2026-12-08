@@ -438,6 +438,7 @@ async def test_media_leaves_a_warm_tab_alone(driver, monkeypatch):
     with pytest.raises(RuntimeError):
         await driver._generate(ACC, "a cat", [], "image", 1, on_progress=None, cancel=None)
     assert taken and taken[0] is not warm and warm.warm
+    assert taken[0].closed and taken[0] not in driver._tabs.get(ACC.id, [])
 
 
 async def test_warming_keeps_a_slot_free_for_real_requests(tmp_path, monkeypatch):

@@ -9,14 +9,16 @@ Mỗi tập có một draft 1920×1080, 25 fps. Dựng từ ảnh minh họa m�
 - Tách mỗi nhân vật/trang phục thành bộ tham chiếu đã duyệt. Mô tả vai trò của từng ảnh trong prompt và gắn đúng người theo cảnh. Có thể tái dùng ảnh đã duyệt khi hành động, trang phục và diễn biến vẫn khớp. Kiểm contact sheet theo thứ tự chiếu, chú ý nhận dạng, số người, tay/đạo cụ, bố cục, khung ảnh và góc chứa watermark.
 - `dg-veo3-plan.json` khai báo `prompts` (tệp Markdown cạnh plan), `scenes` (mỗi mục có `id` dạng `01`, `references` chứa tối đa 4 ảnh dạng `{ "path": "character-refs/person-a.png", "role": "An An, outfit at restaurant" }`). Mỗi prompt bắt đầu bằng heading `## Cảnh 01`. Mặc định `muse-image`, 16:9 (2K `2048×1152`), `concurrency: 4`. Ảnh thành phẩm nằm trong `illustrations-dg/scene-01.png`.
 
-## 2. Chạy Muse2API Image Generation (thay thế DG VEO3 Flow)
+## 2. Chạy SurfProxyManager + Muse2API Image Generation (bắt buộc proxy local)
 
-Mở server **Muse2API** (`http://127.0.0.1:18610/v1`). Khóa lấy từ biến môi trường `MUSE2API_API_KEY`, hoặc tự đọc từ `C:\Users\thedu\Downloads\Museapi\muse2api\data\api_key` / `.env`. Giữ khóa ngoài repo và log. Ảnh tham chiếu (tối đa 4 ảnh/cảnh) được mã hóa thành `data:image/...;base64,...` gửi qua `POST /v1/images/generations` (`model: "muse-image"`, `size: "16:9"`, `async: true`).
+Trước khi tạo ảnh, luôn khởi động đồng thời **SurfProxyManager** (`./SurfProxyManager`, `http://127.0.0.1:8686`) và **Muse2API** (`./muse2api`, `http://127.0.0.1:18610/v1`) bằng `python -X utf8 scripts/start_services.py`. Mỗi Chrome/BrowserContext của Muse2API bắt buộc gắn proxy local từ `SurfProxyManager` (`MUSE2API_SURF_PROXY_REQUIRED=true`), tự kiểm tra `CONNECT muse.ai:443`, tự xoay sang proxy online khác nếu lỗi và **từ chối tạo ảnh khi không có proxy sống**. Khóa API tự đọc từ `./muse2api/data/api_key` hoặc biến `MUSE2API_API_KEY`. Ảnh tham chiếu (tối đa 4 ảnh/cảnh) được mã hóa thành `data:image/...;base64,...` gửi qua `POST /v1/images/generations` (`model: "muse-image"`, `size: "16:9"`, `async: true`). Sau khi tạo xong toàn bộ ảnh, chạy `python -X utf8 scripts/start_services.py --stop` để đóng Chromium giải phóng RAM.
 
 Từ thư mục skill, dùng Python đã cài Pillow. Ví dụ thư mục tập là `work/Tap01`:
 
 ```powershell
+$env:NO_PROXY = "127.0.0.1,localhost"
 $ep = 'work/Tap01'
+python -X utf8 scripts/start_services.py
 python -X utf8 scripts/muse2api_images.py --health
 python -X utf8 scripts/muse2api_images.py "$ep/dg-veo3-plan.json" --check-only
 python -X utf8 scripts/muse2api_images.py "$ep/dg-veo3-plan.json" --group main

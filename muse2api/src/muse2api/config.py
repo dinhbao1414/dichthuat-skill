@@ -59,6 +59,27 @@ class Settings(BaseSettings):
         description="Proxy for the browser only, e.g. socks5://127.0.0.1:10808 or http://10.144.1.10:8080. "
         "Python's own calls (session renewal) follow http_proxy/https_proxy instead.",
     )
+    surf_proxy_url: str = Field(
+        default="http://127.0.0.1:8686",
+        description="SurfProxyManager base URL exposing /api/state with local HTTP/SOCKS5 proxies.",
+    )
+    surf_proxy_required: bool = Field(
+        default=True,
+        description="Require a verified local proxy (from SurfProxyManager or browser_proxy) for Chromium. "
+        "Never launch Chromium or generate images without a working proxy when True.",
+    )
+    surf_proxy_scheme: Literal["http", "socks5"] = Field(
+        default="http",
+        description="Local proxy scheme from SurfProxyManager tunnels to bind to Chromium.",
+    )
+    surf_proxy_cooldown: float = Field(
+        default=90.0,
+        description="Seconds a failed SurfProxyManager tunnel is skipped before retrying.",
+    )
+    surf_proxy_max_rotations: int = Field(
+        default=3,
+        description="Automatic proxy rotations attempted per image/video generation on proxy/network error.",
+    )
     browser_profile_dir: Path | None = None
     page_ready_timeout: float = 45.0
     warm_threads: int = Field(

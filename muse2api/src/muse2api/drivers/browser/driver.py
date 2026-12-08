@@ -53,6 +53,7 @@ from ..base import (
 from . import dom, html_markdown
 from .cdp import CDPError, CDPSession
 from .chromium import ChromiumProcess, find_chromium
+from .surf_proxy import ProxyEndpoint, ProxyUnavailableError, SurfProxyPool
 from .html_markdown import html_to_markdown
 
 log = logging.getLogger(__name__)
@@ -213,6 +214,17 @@ class BrowserDriver(MuseDriver):
         self._quota_cache: dict[str, dict[str, Any]] = {}
         self._quota_locks: dict[str, asyncio.Lock] = {}
         self._warming: dict[str, asyncio.Task[None]] = {}
+        # Strict SurfProxyManager local proxy pool & per-account proxy bindings.
+        self._proxy_pool = SurfProxyPool(
+            settings.surf_proxy_url,
+            scheme=settings.surf_proxy_scheme,
+            cooldown_s=settings.surf_proxy_cooldown,
+            static_proxy=settings.browser_proxy,
+        )
+        self._active_proxy: ProxyEndpoint | None = None
+        self._account_proxies: dict[str, ProxyEndpoint] = {}
+        self._proxy_lock = asyncio.Lock()
+        self._last_proxy_error: str = ""
 
     # ------------------------------------------------------------ lifecycle
     async def startup(self) -> None:
@@ -220,15 +232,28 @@ class BrowserDriver(MuseDriver):
         # its log shows a different commit/paths than the code just deployed.
         log.info("browser driver build: commit=%s driver.py=%s html_markdown=%s",
                  _git_commit(), _DRIVER_PATH, _HTML_MARKDOWN_PATH)
+        if self.settings.surf_proxy_required:
+            try:
+                proxy = await self._proxy_pool.pick_proxy()
+            except ProxyUnavailableError as exc:
+                self._last_proxy_error = str(exc)
+                log.error("Refusing to launch Chromium without proxy: %s", exc)
+                return
+            self._active_proxy = proxy
+            self._last_proxy_error = ""
+            proxy_arg = proxy.server_arg
+        else:
+            proxy_arg = self.settings.browser_proxy
+
         exe = find_chromium(self.settings.chromium_path)
         self._chromium = ChromiumProcess(
             exe, self.settings.cdp_port, self.settings.profile_dir,
-            headless=self.settings.headless, proxy=self.settings.browser_proxy,
+            headless=self.settings.headless, proxy=proxy_arg,
             data_dir=self.settings.data_dir,
         )
         ws_url = await self._chromium.start()
         self._browser = await CDPSession.connect(ws_url)
-        log.info("browser driver ready")
+        log.info("browser driver ready (proxy=%s)", proxy_arg or "direct")
 
     async def shutdown(self) -> None:
         for task in self._warming.values():
@@ -242,10 +267,30 @@ class BrowserDriver(MuseDriver):
             await self._chromium.stop()
 
     async def health(self) -> dict[str, Any]:
-        ok = self._browser is not None and not self._browser.closed
+        browser_ok = self._browser is not None and not self._browser.closed
         tabs = [t for ts in self._tabs.values() for t in ts]
-        return {"driver": self.name, "ok": ok, "tabs": len(tabs),
-                "busy_tabs": sum(t.busy for t in tabs)}
+        if self.settings.surf_proxy_required:
+            if self._active_proxy is not None:
+                proxy_ok = await self._proxy_pool.probe(self._active_proxy, timeout=3.0)
+                if not proxy_ok:
+                    self._last_proxy_error = f"Active proxy {self._active_proxy.server_arg} failed probe"
+            else:
+                proxy_ok = False
+            ok = browser_ok and proxy_ok
+        else:
+            proxy_ok = bool(self.settings.browser_proxy)
+            ok = browser_ok
+        return {
+            "driver": self.name,
+            "ok": ok,
+            "tabs": len(tabs),
+            "busy_tabs": sum(t.busy for t in tabs),
+            "proxy_required": self.settings.surf_proxy_required,
+            "proxy_ok": proxy_ok,
+            "browser_proxy": self._active_proxy.to_dict() if self._active_proxy else None,
+            "account_proxies": {aid: ep.to_dict() for aid, ep in self._account_proxies.items()},
+            "proxy_error": self._last_proxy_error or None,
+        }
 
     # ------------------------------------------------------------ tabs
     def _best_idle_tab(self, idle: list[Tab],
@@ -335,21 +380,47 @@ class BrowserDriver(MuseDriver):
 
     async def _ensure_browser(self) -> CDPSession:
         if self._browser is not None and not self._browser.closed:
+            if not self.settings.surf_proxy_required or self._active_proxy is not None:
+                return self._browser
+        async with self._proxy_lock:
+            if self._browser is not None and not self._browser.closed:
+                if not self.settings.surf_proxy_required or self._active_proxy is not None:
+                    return self._browser
+            if self.settings.surf_proxy_required:
+                try:
+                    proxy = await self._proxy_pool.pick_proxy()
+                except ProxyUnavailableError as exc:
+                    self._last_proxy_error = str(exc)
+                    raise
+                self._active_proxy = proxy
+                self._last_proxy_error = ""
+                proxy_arg = proxy.server_arg
+            else:
+                proxy_arg = self.settings.browser_proxy
+
+            log.info("launching/reconnecting Chromium over CDP (proxy=%s)...", proxy_arg or "direct")
+            if self._chromium is None:
+                exe = find_chromium(self.settings.chromium_path)
+                self._chromium = ChromiumProcess(
+                    exe, self.settings.cdp_port, self.settings.profile_dir,
+                    headless=self.settings.headless, proxy=proxy_arg,
+                    data_dir=self.settings.data_dir,
+                )
+            else:
+                self._chromium.proxy = proxy_arg
+            ws_url = await self._chromium.start()
+            self._browser = await CDPSession.connect(ws_url)
+            self._contexts.clear()
+            self._account_proxies.clear()
             return self._browser
-        log.info("reconnecting browser / CDP session...")
-        if self._chromium is None:
-            message = "chromium process was never started"
-            raise RuntimeError(message)
-        ws_url = await self._chromium.start()
-        self._browser = await CDPSession.connect(ws_url)
-        self._contexts.clear()
-        return self._browser
 
     async def _browser_send(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         """Send a CDP command, reconnecting once on transport-level failure."""
         browser = await self._ensure_browser()
         try:
             return await browser.send(method, params)
+        except ProxyUnavailableError:
+            raise
         except Exception:  # noqa: BLE001 - reconnect and retry once on transport errors
             browser = await self._ensure_browser()
             return await browser.send(method, params)
@@ -359,11 +430,75 @@ class BrowserDriver(MuseDriver):
             await self._ensure_browser()
             if ctx := self._contexts.get(account.id):
                 return ctx
-            res = await self._browser_send(
-                "Target.createBrowserContext", {"disposeOnDetach": False},
-            )
+            params: dict[str, Any] = {"disposeOnDetach": False}
+            if self.settings.surf_proxy_required:
+                assigned = self._account_proxies.get(account.id)
+                if assigned is None or not await self._proxy_pool.probe(assigned, timeout=3.0):
+                    if assigned is not None:
+                        self._proxy_pool.mark_failed(assigned.tunnel_id, "context probe failed")
+                    other_used = {
+                        ep.tunnel_id for aid, ep in self._account_proxies.items() if aid != account.id
+                    }
+                    try:
+                        assigned = await self._proxy_pool.pick_proxy(prefer_unused=other_used)
+                    except ProxyUnavailableError as exc:
+                        self._last_proxy_error = str(exc)
+                        raise
+                self._account_proxies[account.id] = assigned
+                self._last_proxy_error = ""
+                params["proxyServer"] = assigned.server_arg
+                log.info("Binding account %s BrowserContext to proxy %s (%s)",
+                         account.id, assigned.server_arg, assigned.name)
+            res = await self._browser_send("Target.createBrowserContext", params)
             self._contexts[account.id] = res["browserContextId"]
             return res["browserContextId"]
+
+    async def _rotate_account_proxy(
+        self, account: Account, reason: str, exclude_ids: set[str],
+    ) -> ProxyEndpoint:
+        """Mark the account's current proxy failed, dispose its context, and bind a fresh proxy."""
+        async with self._ctx_lock:
+            old_proxy = self._account_proxies.pop(account.id, None) or self._active_proxy
+            if old_proxy is not None:
+                self._proxy_pool.mark_failed(old_proxy.tunnel_id, reason)
+                exclude_ids.add(old_proxy.tunnel_id)
+
+            old_ctx = self._contexts.pop(account.id, None)
+            # Mark existing tabs of this account stale and close idle ones
+            for tab in self._retire_tabs(account):
+                await self._close_tab(tab)
+            if old_ctx and self._browser is not None and not self._browser.closed:
+                with contextlib.suppress(Exception):
+                    await self._browser.send("Target.disposeBrowserContext", {"browserContextId": old_ctx})
+
+            other_used = {ep.tunnel_id for aid, ep in self._account_proxies.items() if aid != account.id}
+            try:
+                new_proxy = await self._proxy_pool.pick_proxy(
+                    exclude_ids=exclude_ids, prefer_unused=other_used,
+                )
+            except ProxyUnavailableError as exc:
+                self._last_proxy_error = str(exc)
+                raise
+
+            self._account_proxies[account.id] = new_proxy
+            if self._active_proxy is None or (old_proxy and self._active_proxy.tunnel_id == old_proxy.tunnel_id):
+                self._active_proxy = new_proxy
+            self._last_proxy_error = ""
+            res = await self._browser_send(
+                "Target.createBrowserContext",
+                {"disposeOnDetach": False, "proxyServer": new_proxy.server_arg},
+            )
+            self._contexts[account.id] = res["browserContextId"]
+            log.warning(
+                "Rotated proxy for account %s: %s -> %s (%s, exit_ip=%s) due to: %s",
+                account.id,
+                old_proxy.server_arg if old_proxy else "none",
+                new_proxy.server_arg,
+                new_proxy.name,
+                new_proxy.exit_ip or "?",
+                reason[:140],
+            )
+            return new_proxy
 
     async def _open_tab(self, account: Account) -> Tab:
         if missing := muse.missing_session_cookies(account.cookies):
@@ -1275,10 +1410,10 @@ class BrowserDriver(MuseDriver):
         return MediaResult(data=base64.b64decode(res["b64"]), mime=mime, kind=media_kind,
                            width=w, height=h)
 
-    async def _generate(self, account: Account, prompt: str, images: list[InputImage],
-                        kind: str, timeout: float, *,
-                        on_progress: ProgressCallback | None,
-                        cancel: asyncio.Event | None) -> MediaResult:
+    async def _generate_once(self, account: Account, prompt: str, images: list[InputImage],
+                             kind: str, timeout: float, *,
+                             on_progress: ProgressCallback | None,
+                             cancel: asyncio.Event | None) -> MediaResult:
         # Media always starts a fresh thread, so keep tabs holding a chat (or a warm
         # thread) for chats.
         tab = await self._checkout(account, prefer=lambda t: not t.has_state and not t.warm)
@@ -1293,7 +1428,42 @@ class BrowserDriver(MuseDriver):
             message = f"browser error: {exc}"
             raise UpstreamError(message) from exc
         finally:
+            # Close media generation tabs after completion so Chromium releases RAM.
+            tab.stale = True
             await self._checkin(tab)
+
+    async def _generate(self, account: Account, prompt: str, images: list[InputImage],
+                        kind: str, timeout: float, *,
+                        on_progress: ProgressCallback | None,
+                        cancel: asyncio.Event | None) -> MediaResult:
+        if not self.settings.surf_proxy_required:
+            return await self._generate_once(
+                account, prompt, images, kind, timeout,
+                on_progress=on_progress, cancel=cancel,
+            )
+
+        tried_ids: set[str] = set()
+        # Strict pre-flight: refuse to generate if no healthy local proxy is bound/alive.
+        await self._ensure_browser()
+        cur_proxy = self._account_proxies.get(account.id) or self._active_proxy
+        if cur_proxy is None or not await self._proxy_pool.probe(cur_proxy, timeout=3.5):
+            await self._rotate_account_proxy(account, "pre-flight proxy probe failed", tried_ids)
+
+        max_attempts = 1 + max(0, self.settings.surf_proxy_max_rotations)
+        for attempt in range(1, max_attempts + 1):
+            try:
+                return await self._generate_once(
+                    account, prompt, images, kind, timeout,
+                    on_progress=on_progress, cancel=cancel,
+                )
+            except (ProxyUnavailableError, UpstreamAuthError, UpstreamQuotaError,
+                    UpstreamRefused, asyncio.CancelledError):
+                raise
+            except (UpstreamError, UpstreamTimeout, OSError, TimeoutError) as exc:
+                if attempt >= max_attempts:
+                    raise
+                await self._rotate_account_proxy(account, str(exc), tried_ids)
+        raise ProxyUnavailableError("Exhausted proxy rotation attempts.")
 
     async def generate_image(self, account: Account, req: ImageRequest) -> list[MediaResult]:
         prompt = self._media_prompt(req.prompt, "image", req.size)

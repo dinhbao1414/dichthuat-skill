@@ -8,6 +8,11 @@
 # Local history and generated files.
 .backups/
 muse2api/data/
+SurfProxyManager/data/logs/
+SurfProxyManager/data/runtime/
+SurfProxyManager/data/*.log
+scratch/
+tools/
 __pycache__/
 *.py[cod]
 .pytest_cache/

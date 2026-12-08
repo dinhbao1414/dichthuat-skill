@@ -16,11 +16,12 @@ Thực hiện bản dịch hoàn chỉnh bằng khả năng ngôn ngữ của Co
 
 Dựng timeline tạo media và lớp native chỉnh sửa được. Theo dõi đủ tập được giao. Chỉ xuất MP4 khi người dùng yêu cầu; ở chế độ timeline, FFmpeg dùng để đọc, chuẩn bị và kiểm media.
 
-### Checklist kỹ thuật bắt buộc (tránh ngắt quãng & lỗi draft)
+### Checklist kỹ thuật bắt buộc (tránh ngắt quãng, lỗi draft & rò rỉ không proxy)
 
-1. **Nhịp thoại liền mạch (chống khoảng lặng dài):** Sau `prepare_capcut_audio.py`, siết mốc kết thúc của mỗi dòng trong `source.zh.srt` về `min(orig_b, a + samples/24000 + 0.15)` rồi cắt toàn bộ khoảng trống giữa câu `> 0.75s` trong `edit.json` (`[b + 0.25, next_a - 0.25]`), chạy `illustrated_timeline.py` và đảm bảo `gap_review_seconds: []`.
-2. **Nhạc nền MusicVAE (`--music required`):** Đảm bảo `windows-runtime.json` có đủ block `musicvae` (`tools/musicvae/{runtime,checkpoint,piano,samples}`) và `scripts/prepare_illustrated_score.py --check-only` trả `"music": "ready"`. Mọi `cues` trong `spotting.json` phải dùng mốc giây **sau khi cắt** (`edited` timeline).
-3. **Ghép nhiều tập mở được trên CapCut PC:** Khi gộp nhiều draft, luôn khởi tạo khung bằng `DraftFolder(...).create_draft(...)` để có đủ `Timelines/project.json`, `draft_info.json` + `draft_content.json` ở cả thư mục gốc lẫn `Timelines/<tid>/`, `new_version: "187.0.0"`, loại trùng `materials` ID và đồng bộ `draft_id` giữa `draft_meta_info.json` và `root_meta_info.json`.
+1. **Bắt buộc proxy local qua `SurfProxyManager` (không tạo ảnh khi không có proxy):** Trước khi tạo ảnh, luôn khởi động đồng thời `./SurfProxyManager` (`http://127.0.0.1:8686`) và `./muse2api` (`http://127.0.0.1:18610`) bằng `python -X utf8 scripts/start_services.py`. Mỗi Chrome/BrowserContext của `muse2api` bắt buộc gắn proxy local (`MUSE2API_SURF_PROXY_REQUIRED=true`), tự kiểm tra kết nối `CONNECT muse.ai:443`, tự xoay sang proxy online khác nếu lỗi (`MUSE2API_SURF_PROXY_MAX_ROTATIONS=3`), và **từ chối tạo ảnh ngay (`ProxyUnavailableError`) nếu không có proxy hoạt động**. Khi tạo ảnh xong, chạy `python -X utf8 scripts/start_services.py --stop` để tắt `muse2api`/Chromium giải phóng RAM.
+2. **Nhịp thoại liền mạch (chống khoảng lặng dài):** Sau `prepare_capcut_audio.py`, siết mốc kết thúc của mỗi dòng trong `source.zh.srt` về `min(orig_b, a + samples/24000 + 0.15)` rồi cắt toàn bộ khoảng trống giữa câu `> 0.75s` trong `edit.json` (`[b + 0.25, next_a - 0.25]`), chạy `illustrated_timeline.py` và đảm bảo `gap_review_seconds: []`.
+3. **Nhạc nền MusicVAE (`--music required`):** Đảm bảo `windows-runtime.json` có đủ block `musicvae` (`tools/musicvae/{runtime,checkpoint,piano,samples}`) và `scripts/prepare_illustrated_score.py --check-only` trả `"music": "ready"`. Mọi `cues` trong `spotting.json` phải dùng mốc giây **sau khi cắt** (`edited` timeline).
+4. **Ghép nhiều tập mở được trên CapCut PC:** Khi gộp nhiều draft, luôn khởi tạo khung bằng `DraftFolder(...).create_draft(...)` để có đủ `Timelines/project.json`, `draft_info.json` + `draft_content.json` ở cả thư mục gốc lẫn `Timelines/<tid>/`, `new_version: "187.0.0"`, loại trùng `materials` ID, ánh xạ lại `file_Path` trong `draft_meta_info.json` trỏ về `assets/` và đồng bộ `draft_id` giữa `draft_meta_info.json` với `root_meta_info.json`.
 
 ## Xác định đầu ra
 

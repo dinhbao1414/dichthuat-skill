@@ -24,7 +24,7 @@ Repo riêng tư cần quyền truy cập tài khoản GitHub. Nếu thư mục �
 
 Để dùng các script phim, sao chép `windows-runtime.example.json` thành `windows-runtime.json` rồi thay bằng đường dẫn thật. Tệp ví dụ không tự cài runtime và không tự mở rộng biến môi trường. `windows-runtime.json` được Git bỏ qua để giữ cấu hình riêng từng máy.
 
-Nhánh dựng ảnh dùng **Muse2API** tích hợp sẵn tại `./muse2api` (`scripts/muse2api_images.py`), Python có Pillow/pymediainfo, FFmpeg/FFprobe, VOICEVOX và thư viện draft trong source capcut-mate. Bước phối nhạc thêm Node.js/Magenta, checkpoint, NumPy và bộ mẫu theo [hướng dẫn MusicVAE](references/musicvae-capcut.md). Nhánh Z-Image local và ghép master qua API có runtime và deployer riêng. Các runtime, model và bộ mẫu lớn được cài trên từng máy.
+Nhánh dựng ảnh dùng **SurfProxyManager** (`./SurfProxyManager`) + **Muse2API** (`./muse2api`, khởi động chung bằng `scripts/start_services.py`, bắt buộc proxy local & tự xoay khi lỗi, chạy tạo ảnh qua `scripts/muse2api_images.py`), Python có Pillow/pymediainfo, FFmpeg/FFprobe, VOICEVOX và thư viện draft trong source capcut-mate. Bước phối nhạc thêm Node.js/Magenta, checkpoint, NumPy và bộ mẫu theo [hướng dẫn MusicVAE](references/musicvae-capcut.md). Nhánh Z-Image local và ghép master qua API có runtime và deployer riêng. Các runtime, model và bộ mẫu lớn được cài trên từng máy.
 
 ## Nội dung repo
 

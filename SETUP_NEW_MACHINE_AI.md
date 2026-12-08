@@ -1,6 +1,6 @@
 # Hướng dẫn AI tự cài đặt & chạy pipeline trên máy mới
 
-Tài liệu này dùng để giao cho AI trên **máy Windows mới** tự động kiểm tra môi trường, cài đặt toàn bộ dependency (bao gồm **Muse2API** tích hợp sẵn tại `./muse2api`), khởi động server tạo ảnh 2K (`2048×1152`), và dựng project **CapCut PC** hoàn chỉnh chỉ với **1 lần gọi**.
+Tài liệu này dùng để giao cho AI trên **máy Windows mới** tự động kiểm tra môi trường, cài đặt toàn bộ dependency (bao gồm **SurfProxyManager** tại `./SurfProxyManager` và **Muse2API** tích hợp sẵn tại `./muse2api`), khởi động đồng thời proxy local + server tạo ảnh 2K (`2048×1152`, **bắt buộc qua proxy, tự xoay khi lỗi**), và dựng project **CapCut PC** hoàn chỉnh chỉ với **1 lần gọi**.
 
 ---
 
@@ -8,7 +8,7 @@ Tài liệu này dùng để giao cho AI trên **máy Windows mới** tự độ
 
 Copy nguyên đoạn dưới đây gửi cho AI trong workspace của repo này:
 
-> Hãy đọc `SETUP_NEW_MACHINE_AI.md`, `SKILL.md` và `references/dg-veo3-capcut.md`. Tự kiểm tra môi trường máy hiện tại, cài đặt `muse2api` trong `./muse2api` và các thư viện Python cần thiết, khởi động server `muse2api` (tắt proxy cho `127.0.0.1,localhost`), kiểm tra `VOICEVOX` / `FFmpeg` / `CapCut`, rồi xử lý video `<ĐƯỜNG_DẪN_VIDEO_HOẶC_FOLDER>` thành draft CapCut hoàn chỉnh (không render MP4). Nếu thiếu đăng nhập tài khoản `muse.ai` hoặc `VOICEVOX` chưa bật thì báo đúng bước đang chờ tôi thao tác.
+> Hãy đọc `SETUP_NEW_MACHINE_AI.md`, `SKILL.md` và `references/dg-veo3-capcut.md`. Tự kiểm tra môi trường máy hiện tại, cài đặt `muse2api` trong `./muse2api` và các thư viện Python cần thiết, khởi động đồng thời `./SurfProxyManager` và `./muse2api` qua `scripts/start_services.py` (chế độ bắt buộc gắn proxy local & tự xoay khi lỗi), kiểm tra `VOICEVOX` / `FFmpeg` / `MusicVAE` / `CapCut`, rồi xử lý video `<ĐƯỜNG_DẪN_VIDEO_HOẶC_FOLDER>` thành draft CapCut hoàn chỉnh (không render MP4). Nếu thiếu tunnel proxy trong `SurfProxyManager`, thiếu đăng nhập `muse.ai` hoặc `VOICEVOX` chưa bật thì báo đúng bước đang chờ tôi thao tác.
 
 ---
 
@@ -44,9 +44,15 @@ python -m venv .venv
 ```ini
 MUSE2API_DRIVER=browser
 MUSE2API_PORT=18610
+MUSE2API_BROWSER_PROFILE_DIR=
 MUSE2API_ACCOUNT_MAX_CONCURRENCY=4
 MUSE2API_POOL_STRATEGY=affinity
 MUSE2API_POOL_ACQUIRE_TIMEOUT=60
+MUSE2API_SURF_PROXY_URL=http://127.0.0.1:8686
+MUSE2API_SURF_PROXY_REQUIRED=true
+MUSE2API_SURF_PROXY_SCHEME=http
+MUSE2API_SURF_PROXY_COOLDOWN=90
+MUSE2API_SURF_PROXY_MAX_ROTATIONS=3
 ```
 
 3. **Kiểm tra tài khoản `muse.ai` (`muse2api\data\accounts.json`):**
@@ -67,27 +73,22 @@ Nếu chưa có `windows-runtime.json`, sao chép từ `windows-runtime.example.
 
 ---
 
-### Bước 4 — Khởi động Server Muse2API & Kiểm tra kết nối
+### Bước 4 — Khởi động đồng thời SurfProxyManager + Muse2API (chế độ bắt buộc Proxy)
 
-**Quan trọng trên Windows có proxy:** luôn xóa `HTTP_PROXY`/`HTTPS_PROXY` và đặt `NO_PROXY=127.0.0.1,localhost` trước khi chạy `muse2api`, nếu không WebSocket CDP (`127.0.0.1:19210`) sẽ bị lỗi `HTTP 400`.
+`./SurfProxyManager` chạy thuần Python stdlib + `bin/wireproxy.exe` (không cần `pip install`). Đảm bảo đã có ít nhất 1 tunnel proxy sẵn sàng trên giao diện `http://127.0.0.1:8686` (file cấu hình nằm trong `SurfProxyManager/data/`).
+
+**Quan trọng trên Windows có proxy hệ thống:** luôn đặt `NO_PROXY=127.0.0.1,localhost` khi gọi loopback, và dùng `scripts/start_services.py` để bật cả 2 dịch vụ cùng lúc:
 
 ```powershell
 $env:NO_PROXY = "127.0.0.1,localhost"
 $env:no_proxy = "127.0.0.1,localhost"
-$env:HTTP_PROXY = $null
-$env:HTTPS_PROXY = $null
-Set-Location "<REPO_ROOT>\muse2api"
-.\.venv\Scripts\python.exe -X utf8 -m muse2api
-```
-
-Chạy server ở chế độ nền (daemon), đợi 5–10 giây rồi kiểm tra từ thư mục gốc repo:
-
-```powershell
-$env:NO_PROXY = "127.0.0.1,localhost"
+python -X utf8 scripts/start_services.py
 python -X utf8 scripts/muse2api_images.py --health
 ```
 
-Khi thấy `Muse2API is reachable` là sẵn sàng. (`scripts/muse2api_images.py` tự động đọc API key từ `./muse2api/data/api_key` hoặc biến môi trường `MUSE2API_API_KEY`.)
+- `scripts/start_services.py` sẽ tự khởi động `SurfProxyManager` (`127.0.0.1:8686`), tự bật các tunnel đang tắt, kiểm tra kết nối thực tế `CONNECT muse.ai:443` qua từng proxy, rồi mới khởi động `muse2api` (`127.0.0.1:18610`) ở chế độ **`MUSE2API_SURF_PROXY_REQUIRED=true`**.
+- **Không bao giờ tạo ảnh khi không có proxy:** nếu `SurfProxyManager` tắt hoặc không còn tunnel sống, cả `muse2api` lẫn `scripts/muse2api_images.py` đều từ chối tạo ảnh (`ProxyUnavailableError`). Nếu một proxy bị lỗi khi đang tạo ảnh, `muse2api` tự đánh dấu cooldown và xoay sang proxy online khác.
+- **Giải phóng RAM sau khi tạo xong ảnh:** chạy `python -X utf8 scripts/start_services.py --stop` để dừng `muse2api` và Chromium.
 
 ---
 

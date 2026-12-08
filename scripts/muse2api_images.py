@@ -21,9 +21,63 @@ from PIL import Image, ImageOps
 from illustrated_timeline import read, write
 
 DEFAULT_BASE_URL = "http://127.0.0.1:18610/v1"
+DEFAULT_SURF_PROXY_URL = "http://127.0.0.1:8686"
 REPO_MUSE_ROOT = Path(__file__).resolve().parent.parent / "muse2api"
 DEFAULT_MUSE_ROOT = Path(r"C:\Users\thedu\Downloads\Museapi\muse2api")
 TERMINAL = {"succeeded", "failed", "canceled"}
+
+
+def get_surf_proxy_url() -> str:
+    return os.environ.get("MUSE2API_SURF_PROXY_URL", DEFAULT_SURF_PROXY_URL).strip().rstrip("/")
+
+
+def verify_proxy_ready() -> dict:
+    """Strictly verify SurfProxyManager has online proxies AND Muse2API Chromium is proxy-bound."""
+    surf_url = get_surf_proxy_url()
+    req = Request(f"{surf_url}/api/state", headers={"Accept": "application/json"})
+    try:
+        with _opener_for(f"{surf_url}/api/state").open(req, timeout=5) as resp:
+            surf_state = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:
+        raise RuntimeError(
+            f"SurfProxyManager unreachable at {surf_url}. Refusing to generate images without local proxy: {exc}"
+        ) from exc
+
+    online = [
+        t for t in surf_state.get("tunnels", [])
+        if t.get("running") and t.get("status") == "online" and int(t.get("http_port") or 0) > 0
+    ]
+    if not online:
+        raise RuntimeError(
+            f"SurfProxyManager ({surf_url}) has 0 online local proxies. "
+            "Refusing to generate images without proxy."
+        )
+
+    base = get_base_url()
+    root_url = base[:-3] if base.endswith("/v1") else base
+    ready_url = f"{root_url}/readyz"
+    try:
+        with _opener_for(ready_url).open(Request(ready_url, headers={"Accept": "application/json"}), timeout=10) as resp:
+            ready = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:
+        raise RuntimeError(f"Muse2API /readyz unreachable at {ready_url}: {exc}") from exc
+
+    driver = ready.get("driver") or {}
+    if not driver.get("proxy_required", False):
+        raise RuntimeError(
+            "Muse2API is running with MUSE2API_SURF_PROXY_REQUIRED=false. "
+            "Restart Muse2API with strict proxy enforcement enabled."
+        )
+    if not driver.get("proxy_ok", False) or not driver.get("browser_proxy"):
+        raise RuntimeError(
+            f"Muse2API Chromium has no verified active proxy ({driver.get('proxy_error') or 'proxy_ok=False'}). "
+            "Refusing to generate images without proxy."
+        )
+    return {
+        "surf_online_tunnels": len(online),
+        "browser_proxy": driver.get("browser_proxy"),
+        "account_proxies": driver.get("account_proxies") or {},
+    }
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -255,6 +309,7 @@ def process_group(
             return 0
 
     remaining = [s for s in scenes if s["sceneCode"] not in saved]
+    verify_proxy_ready()
     t0 = time.monotonic()
     deadline = t0 + timeout
     tasks_map = dict(previous.get("tasks", {})) if previous else {}
@@ -334,7 +389,8 @@ def main():
     args = parser.parse_args()
     if args.health:
         call("GET", "/models")
-        print("Muse2API is reachable")
+        proxy_info = verify_proxy_ready()
+        print(json.dumps({"muse2api": "reachable", "proxy_enforced": True, **proxy_info}, ensure_ascii=False))
         return 0
     if (
         not args.plan
