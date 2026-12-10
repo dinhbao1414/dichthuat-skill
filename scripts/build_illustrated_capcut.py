@@ -192,7 +192,6 @@ def build(args):
         project.content["platform"].update(os="windows", app_source="cc")
         project.content["last_modified_platform"] = dict(project.content["platform"])
         project.add_track(d.TrackType.video, "Tranh theo cảnh")
-        project.add_track(d.TrackType.video, "Nền phụ đề", relative_index=1)
         for role in dict.fromkeys(c["role"] for c in package["dialogue"]):
             project.add_track(d.TrackType.audio, "Thoại · " + role)
         if package["music"]:
@@ -209,32 +208,57 @@ def build(args):
             )
             for code, (key, w, h) in info.items()
         }
+        PRESETS = (
+            # (scale_start, scale_end, x_start, x_end, y_start, y_end)
+            (1.00, 1.05, 0.0, 0.0, 0.0, 0.0),         # zoom_in
+            (1.07, 1.01, 0.025, -0.015, 0.0, 0.0),    # zoom_out_pan_left
+            (1.06, 1.06, 0.0, 0.0, -0.025, 0.025),    # pan_up
+            (1.06, 1.06, -0.03, 0.03, 0.0, 0.0),      # pan_lr
+            (1.01, 1.06, -0.015, 0.02, 0.0, 0.0),     # zoom_in_pan_right
+        )
+        min_kf_us = round(args.keyframe_min_seconds * 1_000_000)
+        kf_idx = 0
+        keyframed_clips = 0
+        static_clips = 0
         for code, start, end in zip(photos_at, starts, ends):
             _, w, h = info[code]
             q = (w / h) / (WIDTH / HEIGHT)
             offset = bottom_borders[code]
             scale = max(q, 1 / q) / (1 - offset)
-            project.add_segment(
-                d.VideoSegment(
-                    photos[code],
-                    trange(start, end - start),
-                    clip_settings=d.ClipSettings(
-                        scale_x=scale, scale_y=scale, transform_y=-scale * offset
-                    ),
+            dur = end - start
+            base_y = -scale * offset
+            seg = d.VideoSegment(
+                photos[code],
+                trange(start, dur),
+                clip_settings=d.ClipSettings(
+                    scale_x=scale, scale_y=scale, transform_y=base_y
                 ),
-                "Tranh theo cảnh",
             )
-        shade = d.VideoMaterial(
-            str(band), width=WIDTH, height=HEIGHT, material_type="photo"
-        )
-        regions = []
+            if args.keyframes == "auto" and dur >= min_kf_us:
+                s0, s1, x0, x1, y0, y1 = PRESETS[kf_idx % len(PRESETS)]
+                kf_idx += 1
+                mid = round(dur * 0.35)
+                ease = 0.65
+                sm = s0 + (s1 - s0) * ease
+                xm = x0 + (x1 - x0) * ease
+                ym = y0 + (y1 - y0) * ease
+                for t_off, sv in ((0, s0), (mid, sm), (dur, s1)):
+                    seg.add_keyframe(d.KeyframeProperty.uniform_scale, t_off, round(scale * sv, 4))
+                if x0 or x1:
+                    for t_off, xv in ((0, x0), (mid, xm), (dur, x1)):
+                        seg.add_keyframe(d.KeyframeProperty.position_x, t_off, round(xv, 4))
+                if y0 or y1 or offset:
+                    for t_off, yv in ((0, y0), (mid, ym), (dur, y1)):
+                        seg.add_keyframe(d.KeyframeProperty.position_y, t_off, round(base_y + yv, 4))
+                keyframed_clips += 1
+            else:
+                static_clips += 1
+            project.add_segment(seg, "Tranh theo cảnh")
+        report["keyframed_clips"] = keyframed_clips
+        report["static_clips"] = static_clips
         for cue in timeline:
             start, end = cue["a"] * FRAME_US, cue["b"] * FRAME_US
-            if regions and start <= regions[-1][1] + 2 * FRAME_US:
-                regions[-1][1] = end
-            else:
-                regions.append([start, end])
-            for lang, (title, _, y, color) in SUBS.items():
+            for lang, (title, _, _, color) in SUBS.items():
                 caption, size = fitted[str(cue["id"]), lang]
                 project.add_segment(
                     d.TextSegment(
@@ -248,14 +272,18 @@ def build(args):
                             auto_wrapping=False,
                             max_line_width=0.88,
                         ),
-                        clip_settings=d.ClipSettings(transform_y=y),
+                        clip_settings=d.ClipSettings(transform_y=-0.78),
+                        border=d.TextBorder(width=36, color=(0.0, 0.0, 0.0)),
+                        shadow=d.TextShadow(
+                            alpha=0.85,
+                            color=(0.0, 0.0, 0.0),
+                            diffuse=18.0,
+                            distance=5.0,
+                            angle=-45.0,
+                        ),
                     ),
                     title,
                 )
-        for start, end in regions:
-            project.add_segment(
-                d.VideoSegment(shade, trange(start, end - start)), "Nền phụ đề"
-            )
         for start, end, title in edited["labels"]:
             if not 0 <= start < end <= edited["frames"]:
                 raise ValueError("Label outside edited timeline")
@@ -263,9 +291,21 @@ def build(args):
                 d.TextSegment(
                     title,
                     trange(start * FRAME_US, (end - start) * FRAME_US),
-                    style=d.TextStyle(size=6, align=1, bold=True),
-                    clip_settings=d.ClipSettings(transform_y=0.68),
-                    border=d.TextBorder(width=24),
+                    style=d.TextStyle(
+                        size=5.8,
+                        align=1,
+                        bold=True,
+                        color=(0.10, 0.10, 0.10),
+                    ),
+                    clip_settings=d.ClipSettings(transform_x=-0.76, transform_y=0.78),
+                    background=d.TextBackground(
+                        color="#FAF8F2",
+                        style=1,
+                        alpha=0.84,
+                        round_radius=0.0,
+                        height=0.28,
+                        width=0.22,
+                    ),
                 ),
                 "Tên nhân vật",
             )
@@ -462,6 +502,8 @@ def main():
     parser.add_argument("--project-name")
     parser.add_argument("--draft-root", type=Path)
     parser.add_argument("--capcut-mate", type=Path)
+    parser.add_argument("--keyframes", choices=("auto", "off"), default="auto")
+    parser.add_argument("--keyframe-min-seconds", type=float, default=3.0)
     parser.add_argument("--check-only", action="store_true")
     args = parser.parse_args()
     if not args.check_only:

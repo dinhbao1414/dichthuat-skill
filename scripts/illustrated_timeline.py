@@ -3,6 +3,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import wave
 
 from film_picture import warp
@@ -43,7 +44,7 @@ def inspect(cues, total):
     ]
 
 
-def prepare(dry, manifest, edit, output):
+def prepare(dry, manifest, edit, output, introduced_path=None):
     cues = read(dry / "timeline.json")
     if [str(c["id"]) for c in cues] != [str(c["id"]) for c in manifest["lines"]]:
         raise ValueError("Timeline and episode manifest cue IDs differ")
@@ -70,6 +71,32 @@ def prepare(dry, manifest, edit, output):
         (source_to_edit(at, cues, []), source_to_edit(at + length, cues, []), label)
         for at, length, label in edit.get("labels", [])
     ]
+    if not labels and manifest.get("auto_labels", True):
+        role_labels = manifest.get("role_labels") or {}
+        voices_meta = manifest.get("voices") or {}
+        introduced = set(manifest.get("introduced_roles") or [])
+        if introduced_path is not None and introduced_path.is_file():
+            introduced.update(read(introduced_path))
+        seen_roles = set(introduced)
+        newly_introduced = []
+        for cue in cues:
+            role = cue.get("role")
+            if not role or role in seen_roles or not cue.get("samples"):
+                continue
+            seen_roles.add(role)
+            title = role_labels.get(role) or (voices_meta.get(role) or {}).get("label")
+            if not title:
+                continue
+            title = str(title).strip()
+            if re.search(r"[A-Za-z]{2,}", title):
+                raise ValueError(f"Character label must be 100% Japanese (no English/Vietnamese): {title!r}")
+            end_f = min(cue["b"], cue["a"] + round(2.8 * FPS))
+            if end_f > cue["a"]:
+                labels.append((cue["a"], end_f, title))
+                newly_introduced.append(role)
+        if introduced_path is not None and newly_introduced:
+            introduced_path.parent.mkdir(parents=True, exist_ok=True)
+            write(introduced_path, sorted(introduced | set(newly_introduced)))
     cuts = sorted(tuple(round(t * FPS) for t in span) for span in edit.get("cuts", []))
     previous = 0
     for start, end in cuts:
@@ -124,10 +151,15 @@ def main():
         "edit", type=Path, help="JSON with reviewed cuts in post-VOICEVOX seconds"
     )
     parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--introduced-roles",
+        type=Path,
+        help="Optional JSON list tracking roles already introduced in earlier chapters",
+    )
     args = parser.parse_args()
     print(
         json.dumps(
-            prepare(args.dry, read(args.episode), read(args.edit), args.output),
+            prepare(args.dry, read(args.episode), read(args.edit), args.output, args.introduced_roles),
             ensure_ascii=False,
         )
     )
