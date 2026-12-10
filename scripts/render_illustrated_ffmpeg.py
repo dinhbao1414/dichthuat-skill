@@ -38,11 +38,11 @@ def fit_two_lines(text, size):
     for step in range(round((size - 4) / 0.2) + 1):
         point = round(size - step * 0.2, 1)
         font = ImageFont.truetype(str(FONT), round(point * 11))
-        if font.getlength(text) <= 1536:
+        if font.getlength(text) <= 1640:
             return text, round(point * 11)
         if splits:
             first, second = min(splits, key=lambda pair: max(map(font.getlength, pair)))
-            if max(font.getlength(first), font.getlength(second)) <= 1536:
+            if max(font.getlength(first), font.getlength(second)) <= 1640:
                 return first + "\\N" + second, round(point * 11)
     raise ValueError(f"Caption does not fit within two lines: {text}")
 
@@ -66,13 +66,13 @@ def write_ass(ass_path, timeline):
         "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        "Style: SubJA,Noto Serif CJK JP,86,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,0,5,60,60,30,1",
+        "Style: SubJA,Noto Serif CJK JP,101,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,0,5,60,60,30,1",
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     for c in timeline:
-        caption, px = fit_two_lines(c["ja"], 7.8)
+        caption, px = fit_two_lines(c["ja"], 9.2)
         t0 = timestamp(c["a"])
         t1 = timestamp(c["b"])
         # transform_y = -0.66 in CapCut => y = 540 * (1 - (-0.66)) = 896
@@ -130,7 +130,7 @@ def main():
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     # Write clean Japanese SRT alongside the MP4
     srt_lines = [
-        f"{idx}\n{timestamp(c['a'], True)} --> {timestamp(c['b'], True)}\n{fit_two_lines(c['ja'], 7.8)[0].replace(chr(92)+'N', chr(10))}\n"
+        f"{idx}\n{timestamp(c['a'], True)} --> {timestamp(c['b'], True)}\n{fit_two_lines(c['ja'], 9.2)[0].replace(chr(92)+'N', chr(10))}\n"
         for idx, c in enumerate(timeline, 1)
     ]
     out_srt = out_mp4.with_suffix(".ja.srt")

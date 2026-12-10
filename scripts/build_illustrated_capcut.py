@@ -21,7 +21,7 @@ FRAME_US = 40_000
 FONT = Path(__file__).resolve().parents[1] / "assets/fonts/NotoSerifCJKjp-Bold.otf"
 ASSET_DIR = Path("Resources") / "Illustrated"
 SUBS = {
-    "ja": ("Phụ đề Nhật", 7.8, -0.66, (1.0, 1.0, 1.0)),
+    "ja": ("Phụ đề Nhật", 9.2, -0.66, (1.0, 1.0, 1.0)),
 }
 
 
@@ -40,11 +40,11 @@ def fit(text, lang, size):
     for step in range(round((size - 4) / 0.2) + 1):
         point = round(size - step * 0.2, 1)
         font = ImageFont.truetype(str(FONT), round(point * 11))
-        if font.getlength(text) <= 1536:
+        if font.getlength(text) <= 1640:
             return text, point
         if splits:
             first, second = min(splits, key=lambda pair: max(map(font.getlength, pair)))
-            if max(font.getlength(first), font.getlength(second)) <= 1536:
+            if max(font.getlength(first), font.getlength(second)) <= 1640:
                 return first + "\n" + second, point
     raise ValueError(f"Caption does not fit within two lines: {text}")
 
