@@ -192,6 +192,7 @@ def build(args):
         project.content["platform"].update(os="windows", app_source="cc")
         project.content["last_modified_platform"] = dict(project.content["platform"])
         project.add_track(d.TrackType.video, "Tranh theo cảnh")
+        project.add_track(d.TrackType.video, "Nền phụ đề", relative_index=1)
         for role in dict.fromkeys(c["role"] for c in package["dialogue"]):
             project.add_track(d.TrackType.audio, "Thoại · " + role)
         if package["music"]:
@@ -256,9 +257,17 @@ def build(args):
             project.add_segment(seg, "Tranh theo cảnh")
         report["keyframed_clips"] = keyframed_clips
         report["static_clips"] = static_clips
+        shade = d.VideoMaterial(
+            str(band), width=WIDTH, height=HEIGHT, material_type="photo"
+        )
+        regions = []
         for cue in timeline:
             start, end = cue["a"] * FRAME_US, cue["b"] * FRAME_US
-            for lang, (title, _, _, color) in SUBS.items():
+            if regions and start <= regions[-1][1] + 2 * FRAME_US:
+                regions[-1][1] = end
+            else:
+                regions.append([start, end])
+            for lang, (title, _, y, color) in SUBS.items():
                 caption, size = fitted[str(cue["id"]), lang]
                 project.add_segment(
                     d.TextSegment(
@@ -272,18 +281,14 @@ def build(args):
                             auto_wrapping=False,
                             max_line_width=0.88,
                         ),
-                        clip_settings=d.ClipSettings(transform_y=-0.78),
-                        border=d.TextBorder(width=36, color=(0.0, 0.0, 0.0)),
-                        shadow=d.TextShadow(
-                            alpha=0.85,
-                            color=(0.0, 0.0, 0.0),
-                            diffuse=18.0,
-                            distance=5.0,
-                            angle=-45.0,
-                        ),
+                        clip_settings=d.ClipSettings(transform_y=y),
                     ),
                     title,
                 )
+        for start, end in regions:
+            project.add_segment(
+                d.VideoSegment(shade, trange(start, end - start)), "Nền phụ đề"
+            )
         for start, end, title in edited["labels"]:
             if not 0 <= start < end <= edited["frames"]:
                 raise ValueError("Label outside edited timeline")

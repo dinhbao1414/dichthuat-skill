@@ -66,7 +66,7 @@ def write_ass(ass_path, timeline):
         "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        "Style: SubJA,Noto Serif CJK JP,86,&H00FFFFFF,&H000000FF,&H00000000,&H96000000,-1,0,0,0,100,100,0,0,1,4.5,2.5,5,60,60,30,1",
+        "Style: SubJA,Noto Serif CJK JP,86,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,3,0,5,60,60,30,1",
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -75,8 +75,8 @@ def write_ass(ass_path, timeline):
         caption, px = fit_two_lines(c["ja"], 7.8)
         t0 = timestamp(c["a"])
         t1 = timestamp(c["b"])
-        # Clean bottom-center @koiwa-isoganakute style without dark bar
-        lines.append(f"Dialogue: 1,{t0},{t1},SubJA,,0,0,0,,{{\\an5\\pos(960,960)\\fs{px}}}{caption}")
+        # transform_y = -0.66 in CapCut => y = 540 * (1 - (-0.66)) = 896
+        lines.append(f"Dialogue: 1,{t0},{t1},SubJA,,0,0,0,,{{\\an5\\pos(960,896)\\fs{px}}}{caption}")
     ass_path.write_text("\n".join(lines) + "\n", encoding="utf-8-sig")
 
 
@@ -138,7 +138,12 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix=".ffmpeg-render-", dir=out_mp4.parent) as tmp_str:
         tmp = Path(tmp_str)
-        # 1. Write clean ASS subtitles (no dark bar) + render manga-style character nameplate PNGs
+        # 1. Render caption band PNG + write ASS subtitles + render manga-style character nameplate PNGs
+        band = tmp / "band.png"
+        im = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+        ImageDraw.Draw(im).rectangle((0, 742, WIDTH - 1, 1054), fill=(19, 19, 23, 188))
+        im.save(band)
+
         ass_path = tmp / "subs.ass"
         write_ass(ass_path, timeline)
         fonts_dir = tmp / "fonts"
@@ -185,16 +190,25 @@ def main():
         concat_txt = tmp / "concat.txt"
         concat_txt.write_text("\n".join(f"file '{p.as_posix()}'" for p in clip_paths), encoding="utf-8")
 
-        # 4. Composite manga-style character nameplate cards + ASS subtitles + audio (Dialogue.wav + Music.wav)
+        # 4. Subtitle band active intervals + composite band + character nameplate cards + ASS subtitles + audio
+        regions = []
+        for cue in timeline:
+            sa, sb = cue["a"] / FPS, cue["b"] / FPS
+            if regions and sa <= regions[-1][1] + 2 / FPS:
+                regions[-1][1] = sb
+            else:
+                regions.append([sa, sb])
+        enable_expr = "+".join(f"between(t,{sa:.3f},{sb:.3f})" for sa, sb in regions) or "0"
+
         dialogue_wav = Path(package["full_dialogue"])
         music_wav = Path(package["full_music"]) if package.get("full_music") else None
 
         ass_esc = ass_path.as_posix().replace(":", r"\:")
         fonts_esc = fonts_dir.as_posix().replace(":", r"\:")
 
-        cmd = [ff, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-i", str(dialogue_wav)]
-        audio_idx_d = 1
-        next_idx = 2
+        cmd = [ff, "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", str(concat_txt), "-loop", "1", "-i", str(band), "-i", str(dialogue_wav)]
+        audio_idx_d = 2
+        next_idx = 3
         if music_wav and music_wav.is_file():
             cmd.extend(["-i", str(music_wav)])
             acomp = f"[{audio_idx_d}:a][{next_idx}:a]amix=inputs=2:duration=first:normalize=0[aout]"
@@ -202,8 +216,8 @@ def main():
         else:
             acomp = f"[{audio_idx_d}:a]anull[aout]"
 
-        filter_steps = []
-        v_cur = "[0:v]"
+        filter_steps = [f"[0:v][1:v]overlay=0:0:shortest=1:enable='{enable_expr}'[vband]"]
+        v_cur = "[vband]"
         for idx, (card_png, sa, sb) in enumerate(label_cards, 1):
             cmd.extend(["-loop", "1", "-i", str(card_png)])
             c_idx = next_idx

@@ -44,7 +44,7 @@ Nếu chỉnh cuts sau lần xem đầu, dùng thư mục `edited-v2` và phiên
 
 ## 4. Render trực tiếp ra MP4 từng chap nhỏ bằng FFmpeg
 
-Thay thế hoàn toàn bước tạo draft CapCut bằng `scripts/render_illustrated_ffmpeg.py`. Mặc định `--keyframes auto --keyframe-min-seconds 3.0 --render-fps 50` dùng supersampling 8K (`7680×4320`, `lanczos`) + đường cong `1 - (1 - p)^2.2` tạo chuyển động Ken Burns mượt không giật cho cảnh `>= 3.0s`, còn ảnh `< 3.0s` giữ tĩnh. Nhãn `"Tên nhân vật"` render kiểu thẻ manga trắng ngà bán trong suốt góc trên trái; phụ đề Nhật chữ trắng viền đen không thanh nền ở giữa đáy.
+Thay thế hoàn toàn bước tạo draft CapCut bằng `scripts/render_illustrated_ffmpeg.py`. Mặc định `--keyframes auto --keyframe-min-seconds 3.0 --render-fps 50` dùng supersampling 8K (`7680×4320`, `lanczos`) + đường cong `1 - (1 - p)^2.2` tạo chuyển động Ken Burns mượt không giật cho cảnh `>= 3.0s`, còn ảnh `< 3.0s` giữ tĩnh. Nhãn `"Tên nhân vật"` render kiểu thẻ manga trắng ngà bán trong suốt góc trên trái; phụ đề Nhật chữ trắng căn giữa trên dải nền tối bán trong suốt ở đáy (`y = 896`).
 
 ```powershell
 python -X utf8 scripts/render_illustrated_ffmpeg.py "$ep/episode.json" "$ep/edited-el" "$ep/audio-el/package/pc-audio-package.json" --out-dir "output/deliveries" --episode-num 1 --series-name "TenBoPhim"
