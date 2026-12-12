@@ -33,10 +33,11 @@ Dùng `--scene 01 --group pilot` để chạy một cảnh thử có tham chiế
 
 ## 3. Chốt nhịp sau VOICEVOX rồi mới phối nhạc
 
-`edit.json` gồm `cuts` là các cặp `[bắt_đầu, kết_thúc]` tính bằng giây **sau VOICEVOX, trước khi cắt**, `labels` tùy chọn theo `[giây_nguồn, độ_dài_nguồn, chữ]`, và `bottom_crop_overrides` tùy chọn theo mã ảnh, ví dụ `{"08": 0.14}`. Dùng `cuts: []` để xem danh sách `gap_review_seconds` trước. Danh sách chỉ đánh dấu khoảng không lời từ 3 giây. Khi chọn cắt, giữ đủ thời gian cho thoại, phản ứng, hành động và chữ cần đọc. Xem chỗ chuyển shot, thử giữ khoảng 1,5–2,5 giây nếu phù hợp và để các nhịp im có lý do. Script từ chối cắt chạm cue, WAV có tiếng, nhãn chữ hoặc làm mất cả shot. Với thẻ “Còn tiếp” đứng riêng, chốt điểm kết ở nguồn trước khi tạo package và giữ hết câu cuối.
+`edit.json` gồm `cuts` là các cặp `[bắt_đầu, kết_thúc]` tính bằng giây **sau VOICEVOX, trước khi cắt**, `labels` tùy chọn theo `[giây_nguồn, độ_dài_nguồn, chữ]`, và `bottom_crop_overrides` tùy chọn theo mã ảnh, ví dụ `{"08": 0.14}`. Dùng `cuts: []` để xem danh sách `gap_review_seconds` trước. Danh sách chỉ đánh dấu khoảng không lời từ 3 giây. Khi chọn cắt, giữ đủ thời gian cho thoại, phản ứng, hành động và chữ cần đọc. Xem chỗ chuyển shot, thử giữ khoảng 1,5–2,5 giây nếu phù hợp và để các nhịp im có lý do. Script từ chối cắt chạm cue, WAV có tiếng, nhãn chữ hoặc làm mất cả shot. Mặc định **luôn** tạo `edit.json` bằng `scripts/tighten_dialogue.py` (siết cue về hết giọng + 0.15s, cắt khoảng trống còn 0.25s mỗi bên, giữ ~2s cho shot mới và 1s đuôi); chỉ chỉnh tay thêm sau khi xem bản đầu. Với thẻ “Còn tiếp” đứng riêng, chốt điểm kết ở nguồn trước khi tạo package và giữ hết câu cuối.
 
 ```powershell
 python -X utf8 scripts/prepare_capcut_audio.py "$ep/episode.json" "$ep/dry-v1"
+python -X utf8 scripts/tighten_dialogue.py "$ep/episode.json" "$ep/dry-v1" "$ep/edit.json" --introduced-roles "$series/introduced-roles.json"
 python -X utf8 scripts/illustrated_timeline.py "$ep/episode.json" "$ep/dry-v1" "$ep/edit.json" "$ep/edited-v1"
 python -X utf8 scripts/prepare_illustrated_score.py --check-only
 python -X utf8 scripts/prepare_illustrated_score.py "$ep/edited-v1" "$ep/audio-v1" --spotting "$ep/spotting.json"
