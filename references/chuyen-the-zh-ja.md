@@ -19,6 +19,39 @@ Với yêu cầu dựng trọn tập theo series đã chốt, ghi bảng ánh x�
 4. Với thay đổi quan trọng, ghi C/E gốc → chức năng → cơ chế Nhật → thẩm quyền → cách tiếp cận chứng cứ → thời gian → kết quả → C/E phụ thuộc. Ưu tiên nhân quả, sự kiện, tác nhân, bí mật, chứng cứ, thứ tự tiết lộ, động cơ, kết quả và đủ ý. Thử cơ chế/niên đại khác nếu phương án đầu làm hỏng một mắt xích. Đưa ra lựa chọn cụ thể nếu mọi phương án đều cần thêm cảnh hoặc đổi kết cục.
 5. Tách dữ kiện theo nguồn và thời kỳ: **FACT VERIFIED** kèm URL, tên nguồn và phạm vi được xác nhận; **PLAUSIBLE FICTION** cho lựa chọn hư cấu phù hợp; **UNVERIFIED** khi thiếu căn cứ; **INCOMPATIBLE** khi cơ chế đã xét mâu thuẫn. Với quyền hạn, luật, tiền, y tế hay lịch sử ảnh hưởng nhân quả, kiểm nguồn Nhật có thẩm quyền đúng thời kỳ. Không thể tra thì ghi rõ. Chỉ nghiên cứu cơ chế xuất hiện trong tác phẩm.
 
+## Phạm vi Nhật hóa bắt buộc
+
+Khi chuyển thể, khán giả không được thấy hay nghe bất kỳ dấu vết Trung Quốc nào, trừ yếu tố nước ngoài có chức năng đã ghi trong bảng khóa. Chuyển **mọi** nhóm sau, kể cả khi nguồn chỉ nhắc thoáng qua:
+
+| Nhóm | Ví dụ nguồn → Nhật |
+|---|---|
+| Tên người, biệt danh, cách gọi | 程安安 → たかはし あん; 王阿姨 → おおたさん; 哥/姐/阿姨 → お兄さん/お姉さん/〜さん theo quan hệ |
+| Địa danh, trường, công ty, cơ quan | 北京/上海 → 東京/大阪…; 居委会 → 町内会; 派出所 → 交番; 单位 → 会社 |
+| Tiền tệ và giá | 元 → 円 theo mức sống tương đương (800元/người → 1万6千円/người), giữ đúng quan hệ số giữa các lần nhắc |
+| Ứng dụng, thanh toán, mạng xã hội | 微信 → LINE; 支付宝 → PayPay; 抖音 → TikTok; 淘宝 → 楽天/Amazon |
+| Phong tục, lễ tết, thủ tục | 彩礼 → 結納金; 春节 → お正月; 高考 → 大学入試; 户口 → 戸籍/住民票; 广场舞 → 公園のダンス |
+| Nhà cửa, nhà hàng, món ăn, trang phục | nhà hàng Trung/bàn tròn/đèn lồng đỏ → 料亭・和食店・ホテルのレストランの個室; 旗袍 → 着物/ワンピース |
+| Chữ trên màn hình, biển hiệu, giấy tờ | chỉ tiếng Nhật hoặc không chữ; không dùng chữ giản thể |
+
+Áp dụng ở mọi đầu ra: lời `ja` và `reading`, dòng `vi` (dịch từ bản Nhật đã chuyển thể: tên Nhật, yên, LINE), `role_labels`/nhãn, tên series, tên file, mô tả nhân vật trong ảnh tham chiếu và **prompt ảnh** (bối cảnh `present-day Japan`, kiến trúc, đồ vật, xe chạy bên trái, biển số và biển hiệu Nhật). Chỉ giữ yếu tố gốc khi nó là cơ chế truyện (ví dụ nhân vật thật sự là khách nước ngoài); ghi yếu tố đó vào `keep_foreign`.
+
+Ghi bảng khóa vào `<series>/series-bible.json` và dùng chung cho mọi tập:
+
+```json
+{"series": "独身女子はナメられない", "source": "不婚女孩儿不是软柿子",
+ "role_labels": {"An": "たかはし あん（主人公）"},
+ "mapping": {"程安安": "たかはし あん", "微信": "LINE", "5826元": "11万6520円", "中餐厅": "料亭"},
+ "keep_foreign": []}
+```
+
+Trước khi tạo ảnh và voice, chạy bộ kiểm và sửa đến khi `ok: true`:
+
+```text
+python -X utf8 "<skill-dir>/scripts/check_japanization.py" "$ep/episode.json" --bible "<series>/series-bible.json" --series-name "<Tên>"
+```
+
+Script không thay cho việc đọc lại: nó bắt chữ giản thể, tên/thuật ngữ nguồn trong `mapping`, tiền 元/tệ, từ Trung đặc thù và từ khóa bối cảnh Trung trong prompt, rồi cảnh báo prompt không nói rõ bối cảnh Nhật.
+
 ## Viết tiếng Nhật và chuẩn bị cho TTS
 
 - Viết từ ý đã khóa. Giữ nguyên điểm tiết lộ, cấp độ nghi ngờ, mức phản ứng, thao tác trung gian, lời lặp và sắc thái. Lược chủ ngữ khi người nghe vẫn biết ai làm gì. Điều chỉnh trợ từ, nhịp ngắt và kính ngữ theo người nói, người nghe, quan hệ trong/ngoài nhóm và nơi diễn ra. Tránh câu giải thích lặp ý sau đối thoại. Giữ suy nghĩ có thật của nhân vật.
