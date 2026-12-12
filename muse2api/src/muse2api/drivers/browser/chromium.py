@@ -132,7 +132,8 @@ class ProcessScan:
 def _run_scan_command(argv: list[str], timeout: float = 15) -> tuple[str, str | None]:
     """Run an enumeration command; (stdout, error) — error is None on success."""
     try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        done = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired:
         return "", f"{argv[0]} process scan timed out after {timeout:g}s"
     except OSError as exc:
@@ -141,7 +142,7 @@ def _run_scan_command(argv: list[str], timeout: float = 15) -> tuple[str, str | 
         tail = (done.stderr or "").strip().splitlines()
         detail = tail[-1] if tail else f"exit code {done.returncode}"
         return "", f"{argv[0]} process scan failed: {detail}"
-    return done.stdout, None
+    return done.stdout or "", None
 
 
 def scan_processes(platform: str | None = None) -> ProcessScan:

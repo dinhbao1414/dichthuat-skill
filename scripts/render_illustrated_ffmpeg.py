@@ -29,6 +29,18 @@ PRESETS = (
 )
 
 
+def scaled_preset(preset, speed):
+    """Scale a Ken Burns preset's zoom/pan travel by `speed`, keeping zoom >= 1.0 (no black edges)."""
+    s0, s1, x0, x1, y0, y1 = preset
+    ds = (s1 - s0) * speed
+    lo = min(s0, s0 + ds)
+    shift = max(0.0, 1.0 - lo)
+    s0, s1 = s0 + shift, s0 + ds + shift
+    xm, ym = (x0 + x1) / 2, (y0 + y1) / 2
+    dx, dy = (x1 - x0) * speed / 2, (y1 - y0) * speed / 2
+    return (round(s0, 4), round(s1, 4), round(xm - dx, 4), round(xm + dx, 4), round(ym - dy, 4), round(ym + dy, 4))
+
+
 def fit_two_lines(text, size):
     splits = [
         (text[:i], text[i:])
@@ -105,6 +117,7 @@ def main():
     parser.add_argument("--series-name", default="", help="Series/episode title placed after episode number")
     parser.add_argument("--keyframes", choices=("auto", "off"), default="auto")
     parser.add_argument("--keyframe-min-seconds", type=float, default=3.0)
+    parser.add_argument("--keyframe-speed", type=float, default=1.35, help="Ken Burns motion multiplier (1.0 = old slow speed; >1 moves faster/further per shot)")
     parser.add_argument("--render-fps", type=int, default=50, help="Output video FPS (50 for ultra-smooth Ken Burns)")
     parser.add_argument("--runtime", type=Path, default=SCRIPTS.parent / "windows-runtime.json")
     args = parser.parse_args()
@@ -162,17 +175,18 @@ def main():
         keyframed_clips = 0
         static_clips = 0
         render_fps = args.render_fps
+        ease_power = round(2.2 * max(1.0, args.keyframe_speed) ** 0.5, 3)
         for i, (shot, a, b) in enumerate(zip(shots, starts, ends), 1):
             n_frames = b - a
             out_frames = round(n_frames * render_fps / FPS)
             img_path = (ep_dir / shot["image"]).resolve()
             clip_mp4 = tmp / f"shot_{i:02d}.mp4"
             if args.keyframes == "auto" and n_frames >= min_kf_frames:
-                s0, s1, x0, x1, y0, y1 = PRESETS[kf_idx % len(PRESETS)]
+                s0, s1, x0, x1, y0, y1 = scaled_preset(PRESETS[kf_idx % len(PRESETS)], args.keyframe_speed)
                 kf_idx += 1
                 keyframed_clips += 1
                 denom = max(1, out_frames - 1)
-                e_expr = f"(1-pow(1-min(1,on/{denom}),2.2))"
+                e_expr = f"(1-pow(1-min(1,on/{denom}),{ease_power}))"
                 z_expr = f"{s0}+({s1-s0})*{e_expr}"
                 x_expr = f"(iw-iw/zoom)*(0.5-({x0}+({x1-x0})*{e_expr}))"
                 y_expr = f"(ih-ih/zoom)*(0.5+({y0}+({y1-y0})*{e_expr}))"

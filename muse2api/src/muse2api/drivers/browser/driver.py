@@ -18,6 +18,7 @@ import base64
 import contextlib
 import logging
 import os
+import re
 import subprocess
 import time
 from collections.abc import AsyncIterator, Callable
@@ -1215,11 +1216,26 @@ class BrowserDriver(MuseDriver):
     # The timeout is soft while muse.ai is visibly still working (stop button
     # shown or attachment loading): giving up then threw away images that landed
     # a minute later, and the failover started the whole generation over.
-    _OVERRUN_FACTOR = 2.5
+    # 1.5 keeps a stuck image under ~6 min (240 s timeout) instead of 10 min;
+    # the client resubmits stragglers itself.
+    _OVERRUN_FACTOR = 1.5
+    # muse.ai's image model sometimes declines one exact shot and offers "a
+    # different take instead". Accepting that offer in the same thread yields an
+    # image; asking for "the final file" only gets "there isn't one".
+    _ALT_OFFER = re.compile(
+        r"\b(can|could)\s+(make|create|generate|do)\s+(a|an|the)\s+"
+        r"(different|alternative|alternate|similar|another)\b|\binstead\b", re.I)
 
     async def _text_only_action(self, tab: Tab, kind: str, text: str, grace: float,
                                 *, denied: bool, asked: bool) -> tuple[str, str | None]:
         """Handle a text-only reply: ask once, then probe for a link, else refuse."""
+        if not asked and kind == "image" and self._ALT_OFFER.search(text):
+            log.info("image declined with an alternative offered; accepting it: %.120s", text)
+            await self._send(tab, "Yes, please go ahead and generate that alternative "
+                                  "version now, keeping the same characters, outfits, "
+                                  "art style and 16:9 framing, and attach the final "
+                                  "image here in the chat as a single attachment.")
+            return "ask", None
         if not asked:
             # The agent often finishes with the file only in its workspace:
             # after a denied upload, after post-processing that it shows as
@@ -1449,7 +1465,10 @@ class BrowserDriver(MuseDriver):
         if cur_proxy is None or not await self._proxy_pool.probe(cur_proxy, timeout=3.5):
             await self._rotate_account_proxy(account, "pre-flight proxy probe failed", tried_ids)
 
-        max_attempts = 1 + max(0, self.settings.surf_proxy_max_rotations)
+        rotations = max(0, self.settings.surf_proxy_max_rotations)
+        # Images: one proxy rotation at most; every rotation restarts the whole
+        # generation, and the client already resubmits slow or failed scenes.
+        max_attempts = 1 + (min(1, rotations) if kind == "image" else rotations)
         for attempt in range(1, max_attempts + 1):
             try:
                 return await self._generate_once(
