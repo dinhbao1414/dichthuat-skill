@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
+import hashlib
 import logging
 import os
 import re
@@ -1304,7 +1305,9 @@ class BrowserDriver(MuseDriver):
     async def _step_media(self, tab: Tab, st: dict[str, Any], kind: str,
                           ctx: dict[str, Any]) -> tuple[str, dict[str, Any] | None]:
         """Advance one media-wait iteration; returns (action, payload)."""
-        new_atts = st.get("attachments", [])[ctx["base_atts"]:]
+        new_atts = [a for a in st.get("attachments", [])[ctx["base_atts"]:]
+                    if not (isinstance(a, dict)
+                            and cast(dict[str, Any], a).get("src") in ctx["ignored"])]
         fresh = self._fresh_attachment(new_atts, kind)
         if fresh is not None:
             return "fresh", fresh
@@ -1322,8 +1325,11 @@ class BrowserDriver(MuseDriver):
 
     async def _wait_media(self, tab: Tab, base: dict[str, Any], kind: str, timeout: float,
                           *, on_progress: ProgressCallback | None,
-                          cancel: asyncio.Event | None) -> dict[str, Any]:
+                          cancel: asyncio.Event | None,
+                          ignored: set[str] | None = None) -> dict[str, Any]:
         ctx: dict[str, Any] = {
+            # Srcs already identified as the uploaded references.
+            "ignored": {s for s in (ignored or set()) if s},
             "base_atts": len(base.get("attachments", [])),
             "base_count": base.get("agentCount", 0),
             "grace": self._MEDIA_GRACE.get(kind, 8.0),
@@ -1382,7 +1388,8 @@ class BrowserDriver(MuseDriver):
         cands.sort(key=score, reverse=True)
         return cands[0] if cands and score(cands[0]) > 0 else None
 
-    async def _resolve_hd_image(self, tab: Tab, att: dict[str, Any]) -> tuple[str, int | None, int | None, bool]:
+    async def _resolve_hd_image(self, tab: Tab, att: dict[str, Any],
+                                ignored: set[str]) -> tuple[str, int | None, int | None, bool]:
         """Open Muse.ai's media lightbox to obtain full-res (e.g. 2048x1152) image if available."""
         src = att["src"]
         w, h = att.get("w") or None, att.get("h") or None
@@ -1394,19 +1401,39 @@ class BrowserDriver(MuseDriver):
         deadline = time.monotonic() + 8.0
         while time.monotonic() < deadline:
             await asyncio.sleep(0.35)
-            hd = await tab.session.evaluate(dom.FIND_LIGHTBOX_IMAGE)
+            hd = await tab.session.evaluate(dom.find_lightbox_image(sorted(ignored)))
             if isinstance(hd, dict) and hd.get("src") and (hd.get("w") or 0) > (w or 0):
                 log.info("resolved full-res lightbox image: %sx%s (was %sx%s)", hd.get("w"), hd.get("h"), w, h)
                 return str(hd["src"]), hd.get("w"), hd.get("h"), True
         return src, w, h, True
 
-    async def _download(self, tab: Tab, att: dict[str, Any], kind: str) -> MediaResult:
+    async def _download_new(self, tab: Tab, att: dict[str, Any], kind: str,
+                            images: list[InputImage], ignored: set[str]) -> MediaResult | None:
+        """Download ``att``; None when it is only an uploaded reference shown back.
+
+        muse.ai renders the user's own uploads with the same attachment markup as
+        its results, and they appear after the baseline snapshot was taken.
+        """
+        inputs = {hashlib.sha256(i.data).digest() for i in images}
+        for _ in range(len(images) + 2):
+            media, src = await self._download(tab, att, kind, ignored)
+            if hashlib.sha256(media.data).digest() not in inputs:
+                return media
+            ignored.add(src)
+            if src == att["src"]:
+                break
+        log.info("skipped an uploaded reference image shown in the thread; still waiting")
+        ignored.add(att["src"])
+        return None
+
+    async def _download(self, tab: Tab, att: dict[str, Any], kind: str,
+                        ignored: set[str]) -> tuple[MediaResult, str]:
         src = att["src"]
         w, h = att.get("w") or None, att.get("h") or None
         lightbox_opened = False
         if kind == "image":
             try:
-                src, w, h, lightbox_opened = await self._resolve_hd_image(tab, att)
+                src, w, h, lightbox_opened = await self._resolve_hd_image(tab, att, ignored)
             except Exception as exc:
                 log.debug("lightbox HD lookup skipped: %s", exc)
         try:
@@ -1424,7 +1451,7 @@ class BrowserDriver(MuseDriver):
         mime = res.get("mime") or ("video/mp4" if kind == "video" else "image/png")
         media_kind = cast(Literal["image", "video"], kind)
         return MediaResult(data=base64.b64decode(res["b64"]), mime=mime, kind=media_kind,
-                           width=w, height=h)
+                           width=w, height=h), src
 
     async def _generate_once(self, account: Account, prompt: str, images: list[InputImage],
                              kind: str, timeout: float, *,
@@ -1435,10 +1462,16 @@ class BrowserDriver(MuseDriver):
         tab = await self._checkout(account, prefer=lambda t: not t.has_state and not t.warm)
         try:
             base = await self._prepare(tab, prompt, images)
-            att = await self._wait_media(
-                tab, base, kind, timeout, on_progress=on_progress, cancel=cancel,
-            )
-            return await self._download(tab, att, kind)
+            ignored: set[str] = set()
+            deadline = time.monotonic() + timeout
+            while True:
+                att = await self._wait_media(
+                    tab, base, kind, max(1.0, deadline - time.monotonic()),
+                    on_progress=on_progress, cancel=cancel, ignored=ignored,
+                )
+                media = await self._download_new(tab, att, kind, images, ignored)
+                if media is not None:
+                    return media
         except CDPError as exc:
             await self._close_tab(tab)
             message = f"browser error: {exc}"

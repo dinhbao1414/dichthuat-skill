@@ -8,6 +8,7 @@
    except that a shot starting inside a gap keeps ~2 s on screen (shared when
    several shots start there) and the episode keeps a 1 s tail. The result stays
    under illustrated_timeline.py's 3 s gap review.
+3. Shorten those cuts where a shot would otherwise flash by in under 1.2 s.
 
 The original timeline is kept as timeline.orig.json and every run starts from it,
 so the script can be re-run safely. When voices are regenerated (timeline.json no
@@ -41,6 +42,7 @@ SHOT_HOLD = 50            # a shot starting inside a gap keeps 2.0 s
 SHARED_HOLD = 45          # split between several shots in one gap
 TAIL = 25                 # 1.0 s after the last cue
 TAIL_HOLD = 30            # shot hold in the final gap (the tail adds 1 s)
+MIN_SHOT = 30             # 1.2 s minimum per shot when a cut inside it allows
 
 
 def digest(text: str) -> str:
@@ -112,6 +114,31 @@ def gap_cuts(cues: list[dict], shots: list[int], total: int) -> list[list[float]
     return cuts
 
 
+def hold_short_shots(cuts: list[list[float]], shots: list[int]) -> list[list[float]]:
+    """Give back silence inside shots that the cuts made shorter than MIN_SHOT."""
+    spans = [[round(a * FPS), round(b * FPS)] for a, b in cuts]
+
+    def ripple(t):
+        return t - sum(max(0, min(t, b) - a) for a, b in spans if a < t)
+
+    for start, end in zip(shots, shots[1:]):
+        need = MIN_SHOT - (ripple(end) - ripple(start))
+        for span in spans:
+            if need <= 0:
+                break
+            take = min(need, min(span[1], end) - max(span[0], start))
+            if take <= 0:
+                continue
+            if span[1] <= end:
+                span[1] -= take
+            elif span[0] >= start:
+                span[0] += take
+            else:
+                continue
+            need -= take
+    return [[a / FPS, b / FPS] for a, b in spans if b > a]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -132,7 +159,7 @@ def main() -> int:
     (args.dry / "timeline.tightened.sha256").write_text(digest(text), encoding="utf-8")
 
     shots = sorted(warp(round(s["at"] * FPS), cues) for s in manifest["shots"])
-    cuts = gap_cuts(cues, shots, total)
+    cuts = hold_short_shots(gap_cuts(cues, shots, total), shots)
     args.edit.write_text(json.dumps({"cuts": cuts, "labels": []}, indent=2), encoding="utf-8")
     print(json.dumps({"cuts": len(cuts), "cut_seconds": round(sum(b - a for a, b in cuts), 2),
                       "dry_seconds": total / FPS,

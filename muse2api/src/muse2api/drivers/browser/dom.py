@@ -198,9 +198,13 @@ def open_attachment_lightbox(src: str) -> str:
 }})()"""
 
 
-FIND_LIGHTBOX_IMAGE = f"""(() => {{
+def find_lightbox_image(ignored: list[str]) -> str:
+    """Largest image outside the attachments, skipping ``ignored`` srcs (uploaded references)."""
+    return f"""(() => {{
+  const ignored = {json.dumps(ignored)};
   const imgs = [...document.querySelectorAll('img')]
-    .filter(m => !m.closest({q(ATTACHMENT)}) && (m.naturalWidth || 0) > 600 && (m.currentSrc || m.src));
+    .filter(m => !m.closest({q(ATTACHMENT)}) && (m.naturalWidth || 0) > 600 && (m.currentSrc || m.src)
+      && !ignored.includes(m.currentSrc || m.src));
   if (!imgs.length) return null;
   imgs.sort((a, b) => (b.naturalWidth * b.naturalHeight) - (a.naturalWidth * a.naturalHeight));
   const best = imgs[0];

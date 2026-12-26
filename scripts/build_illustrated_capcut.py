@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageStat
 
 from film_picture import timestamp
 from illustrated_timeline import FPS, read, write
+from render_illustrated_ffmpeg import fit_two_lines
 
 WIDTH, HEIGHT = 1920, 1080
 FRAME_US = 40_000
@@ -26,17 +27,11 @@ SUBS = {
 
 
 def fit(text, lang, size):
-    if lang == "vi":
-        words = text.split()
-        splits = [
-            (" ".join(words[:i]), " ".join(words[i:])) for i in range(1, len(words))
-        ]
-    else:
-        splits = [
-            (text[:i], text[i:])
-            for i in range(1, len(text))
-            if text[i] not in "、。！？ーっゃゅょ」…" and text[i - 1] not in "「（"
-        ]
+    if lang == "ja":
+        caption, px = fit_two_lines(text, size)
+        return caption.replace("\\N", "\n"), round(px / 11, 1)
+    words = text.split()
+    splits = [(" ".join(words[:i]), " ".join(words[i:])) for i in range(1, len(words))]
     for step in range(round((size - 4) / 0.2) + 1):
         point = round(size - step * 0.2, 1)
         font = ImageFont.truetype(str(FONT), round(point * 11))

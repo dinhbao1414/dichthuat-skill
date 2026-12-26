@@ -540,3 +540,31 @@ async def test_a_failed_warm_round_is_retried(tmp_path, monkeypatch, fast):
     await drv._fill_warm(ACC)
     assert len(attempts) == 2
     assert sum(t.warm for t in drv._tabs[ACC.id]) == 1
+
+
+async def test_uploaded_reference_is_not_taken_as_the_result(driver, fast, monkeypatch):
+    from muse2api.drivers.base import InputImage, MediaResult
+
+    ref = {**IMG, "src": "blob:ref"}
+    tab = _media_tab([{**DONE, "attachments": [ref]},
+                      {**DONE, "attachments": [ref, {**IMG, "src": "blob:new"}]}])
+
+    async def checkout(account, *, prefer):
+        return tab
+
+    async def checkin(tab):
+        return None
+
+    async def prepare(tab, prompt, images):
+        return {"agentCount": 1, "attachments": []}
+
+    async def download(tab, att, kind, ignored):
+        data = b"reference" if att["src"] == "blob:ref" else b"new picture"
+        return MediaResult(data=data, mime="image/png", kind=kind), att["src"]
+
+    for name, fake in (("_checkout", checkout), ("_checkin", checkin),
+                       ("_prepare", prepare), ("_download", download)):
+        monkeypatch.setattr(driver, name, fake)
+    got = await driver._generate_once(None, "p", [InputImage(b"reference")], "image", 30,
+                                      on_progress=None, cancel=None)
+    assert got.data == b"new picture"

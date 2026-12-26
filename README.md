@@ -10,7 +10,7 @@ Skill Codex cho dịch thuật, chuyển thể phụ đề Trung → Nhật, tho
 - Bỏ thẻ cuối tập “Còn tiếp / つづく / 未完待续”, bảo toàn câu thoại cuối và ripple đồng bộ mọi track. Giữ kết phim.
 - Giữ master cũ và các chỉnh sửa native; kiểm nguồn, media, timecode và giao diện trước khi bàn giao.
 
-Hướng dẫn chính: [SKILL.md](SKILL.md). Cài đặt nhanh trên máy mới (1-lệnh cho AI): [SETUP_NEW_MACHINE_AI.md](SETUP_NEW_MACHINE_AI.md). Quy trình PC: [dựng ảnh Muse2API](references/dg-veo3-capcut.md), [timeline local](references/capcut-pc-timeline.md), [master](references/capcut-pc-master.md), [MusicVAE](references/musicvae-capcut.md).
+Hướng dẫn chính: [SKILL.md](SKILL.md). Cài đặt nhanh trên máy mới (1-lệnh cho AI): [SETUP_NEW_MACHINE_AI.md](SETUP_NEW_MACHINE_AI.md). Quy trình mặc định: [dựng phim nhanh](references/dung-phim-nhanh.md) (`ingest_source.py` rồi `make_series.py`). Chi tiết từng bước và nhánh cũ: [quy tắc đầy đủ](references/dung-phim-chi-tiet.md), [dựng ảnh Muse2API](references/dg-veo3-capcut.md), [timeline local](references/capcut-pc-timeline.md), [master](references/capcut-pc-master.md), [MusicVAE](references/musicvae-capcut.md).
 
 ## Cài skill
 

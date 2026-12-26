@@ -4,6 +4,9 @@ Usage:
   python -X utf8 scripts/start_services.py            # Start SurfProxyManager + Muse2API and verify proxy
   python -X utf8 scripts/start_services.py --status   # Print current status without launching
   python -X utf8 scripts/start_services.py --stop     # Stop Muse2API (releases Chromium RAM)
+  python -X utf8 scripts/start_services.py --proxies 40001,40002
+      # Use these local HTTP proxies instead of SurfProxyManager. Commands that make images
+      # then need MUSE2API_SURF_PROXY_URL=http://127.0.0.1:18686 (make_series.py sets it).
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ SURF_URL = os.environ.get("MUSE2API_SURF_PROXY_URL", "http://127.0.0.1:8686").rs
 MUSE_URL = os.environ.get("MUSE2API_BASE_URL", "http://127.0.0.1:18610/v1").rstrip("/")
 MUSE_ROOT_URL = MUSE_URL[:-3] if MUSE_URL.endswith("/v1") else MUSE_URL
 VOICEVOX_URL = "http://127.0.0.1:50021/version"
+PROXY_LIST_PORT = 18686
 PID_FILE = ROOT / "output" / ".services-pids.json"
 
 OPENER = build_opener(ProxyHandler({}))
@@ -161,6 +165,26 @@ def ensure_surf_proxy(timeout_s: int = 35) -> list[dict]:
     return verified
 
 
+def use_proxy_list(ports: list[int]) -> None:
+    """Point this run at a fixed list of local proxies, serving the list if needed."""
+    global SURF_URL
+    SURF_URL = f"http://127.0.0.1:{PROXY_LIST_PORT}"
+    current = http_json("GET", f"{SURF_URL}/api/state", timeout=2.0)
+    if current is not None:
+        served = sorted(t.get("http_port") for t in current.get("tunnels", []))
+        if served == sorted(ports):
+            return
+        raise RuntimeError(f"Port {PROXY_LIST_PORT} already serves proxies {served}; run --stop first")
+    save_pid("proxy_list", spawn_detached(
+        [sys.executable, "-X", "utf8", str(ROOT / "scripts" / "proxy_list.py"), *map(str, ports)],
+        cwd=ROOT, log_path=PID_FILE.parent / "proxy-list.log", env=clean_env()))
+    for _ in range(20):
+        if http_json("GET", f"{SURF_URL}/api/state", timeout=1.0) is not None:
+            return
+        time.sleep(0.5)
+    raise RuntimeError(f"The proxy list did not start on {SURF_URL}")
+
+
 def kill_port_listeners(ports: list[int]) -> list[int]:
     killed = []
     if os.name != "nt":
@@ -233,6 +257,10 @@ def stop_muse2api() -> dict:
         if pid:
             subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
             stopped.append(pid)
+        # Only the proxy list started by this script, and only while it still answers.
+        listed = data.pop("proxy_list", None)
+        if listed and http_json("GET", f"http://127.0.0.1:{PROXY_LIST_PORT}/api/state", timeout=2.0) is not None:
+            subprocess.run(["taskkill", "/PID", str(listed), "/T", "/F"], capture_output=True)
         PID_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
     stopped.extend(kill_port_listeners([18610, 19210]))
     return {"stopped_muse2api_pids": sorted(set(stopped))}
@@ -255,7 +283,14 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--stop", action="store_true")
+    ap.add_argument("--proxies", help="Comma-separated local HTTP proxy ports, e.g. 40001,40002")
     args = ap.parse_args()
+    if args.proxies and not args.stop:
+        ports = [int(p.rsplit(":", 1)[-1]) for p in args.proxies.split(",") if p.strip()]
+        if args.status:
+            globals()["SURF_URL"] = f"http://127.0.0.1:{PROXY_LIST_PORT}"
+        else:
+            use_proxy_list(ports)
 
     if args.status:
         print(json.dumps(status_report(), ensure_ascii=False, indent=2))

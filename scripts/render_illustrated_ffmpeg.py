@@ -41,21 +41,50 @@ def scaled_preset(preset, speed):
     return (round(s0, 4), round(s1, 4), round(xm - dx, 4), round(xm + dx, 4), round(ym - dy, 4), round(ym + dy, 4))
 
 
+MAX_CAPTION_PX = 1640
+NO_LINE_START = "、。！？ーっゃゅょァィゥェォッャュョ」』）…"
+NO_LINE_END = "「『（"
+
+
+def _is_hiragana(char):
+    return "ぁ" <= char <= "ゖ"
+
+
+def line_breaks(text):
+    """Break positions as (after punctuation, at a phrase start, anywhere legal).
+
+    Japanese phrases nearly always start where hiragana (particle or verb ending)
+    meets kanji, katakana or an opening bracket, so breaking there never cuts a
+    name or a loanword in half.
+    """
+    legal = [i for i in range(1, len(text))
+             if text[i] not in NO_LINE_START and text[i - 1] not in NO_LINE_END]
+    punctuation = [i for i in legal if text[i - 1] in "、。！？…」』）"]
+    phrase = [i for i in legal
+              if _is_hiragana(text[i - 1]) and not _is_hiragana(text[i])
+              # honorific お/ご belongs to the word after it
+              and text[i - 1] not in "おご"]
+    return punctuation, phrase, legal
+
+
 def fit_two_lines(text, size):
-    splits = [
-        (text[:i], text[i:])
-        for i in range(1, len(text))
-        if text[i] not in "、。！？ーっゃゅょ」…" and text[i - 1] not in "「（"
-    ]
-    for step in range(round((size - 4) / 0.2) + 1):
-        point = round(size - step * 0.2, 1)
-        font = ImageFont.truetype(str(FONT), round(point * 11))
-        if font.getlength(text) <= 1640:
-            return text, round(point * 11)
-        if splits:
-            first, second = min(splits, key=lambda pair: max(map(font.getlength, pair)))
-            if max(font.getlength(first), font.getlength(second)) <= 1640:
-                return first + "\\N" + second, round(point * 11)
+    punctuation, phrase, legal = line_breaks(text)
+    # Shrink a little rather than cut a word; a mid-word break is the last resort.
+    passes = (((punctuation, phrase), size * 0.8), ((legal,), 4))
+    for tiers, smallest in passes:
+        for step in range(round((size - smallest) / 0.2) + 1):
+            point = round(size - step * 0.2, 1)
+            px = round(point * 11)
+            font = ImageFont.truetype(str(FONT), px)
+            if font.getlength(text) <= MAX_CAPTION_PX:
+                return text, px
+            for tier in tiers:
+                if not tier:
+                    continue
+                width, i = min((max(font.getlength(text[:i]), font.getlength(text[i:])), i)
+                               for i in tier)
+                if width <= MAX_CAPTION_PX:
+                    return text[:i] + "\\N" + text[i:], px
     raise ValueError(f"Caption does not fit within two lines: {text}")
 
 
