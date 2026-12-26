@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 from pathlib import Path
+from itertools import count
 import sys
 import tempfile
 import unittest
@@ -23,6 +24,9 @@ SHOTS = [f"{i * 3} room {'mio.doctor' if i % 2 else 'mio,ren'}|Close-up number {
 TAP = "\n".join(["[lines]", "#1-2 mio|こんにちは。|Xin chào.|こんにちは。", "5-6 ren|はい。|Vâng.", "[shots]", *SHOTS,
                  "[music]", "0 longing", "#3 comedy"])
 CUES = [{"id": 1, "a": 1, "b": 2, "zh": "你"}, {"id": 2, "a": 2, "b": 3, "zh": "好"}, {"id": 3, "a": 5, "b": 6, "zh": "是"}]
+
+
+SHADE = count(1)                                            # every stand-in picture gets its own colour
 
 
 class MakeSeries(unittest.TestCase):
@@ -58,15 +62,14 @@ class MakeSeries(unittest.TestCase):
                     if only and s["id"] not in only:
                         continue
                     self.calls.append(f"{plan.parent.name[:8]}/{s['id']}")
-                    n = len(self.calls) + r.state.setdefault("shade", 0)
+                    n = next(SHADE)
                     out = plan.parent / "illustrations-dg" / f"scene-{s['id']}.png"
                     out.parent.mkdir(exist_ok=True)
                     if s["id"] in bad and plan.parent.name == "Tap01":
                         bad.remove(s["id"])
                         out.write_bytes((plan.parent / s["references"][0]["path"]).read_bytes())
                     else:
-                        Image.new("RGB", (1280, 720), (n % 256, id(self.calls) % 256, len(only))).save(out)
-            r.state["shade"] += len(self.calls)
+                        Image.new("RGB", (1280, 720), (n % 256, n // 256, 0)).save(out, compress_level=1)
             return ""
         r.script = script
         with contextlib.redirect_stdout(io.StringIO()):
@@ -107,6 +110,14 @@ class MakeSeries(unittest.TestCase):
     def test_reference_copies_are_redrawn(self):
         calls = self.images(bad=["03"])
         self.assertEqual(calls.count("Tap01/03"), 2)
+
+    def test_overview_shows_every_scene(self):
+        self.images()
+        r = ms.Runner(ms.Series(self.work), self.build(), argparse.Namespace(proxies=None, redo=None))
+        sheets = r.overview()
+        self.assertEqual([p.name for p in sheets], ["overview-1.jpg"])
+        with Image.open(sheets[0]) as im:
+            self.assertEqual(im.size, (1980, 111))             # ten scenes, one row
 
     def test_cues(self):
         frame = lambda t, text: {"t": t, "items": [{"text": text, "y": 670}, {"text": "水印水印", "y": 50}]}

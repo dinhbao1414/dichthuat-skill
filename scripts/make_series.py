@@ -576,6 +576,25 @@ class Runner:
             raise Problem(f"unexpected video format in {path}: {v}")
         return f"{float(data['format']['duration']):.1f}s 1920x1080 50fps"
 
+    def overview(self):
+        """All scenes on small numbered sheets (100 per sheet), so one look finds a wrong picture."""
+        from PIL import Image, ImageDraw
+        w, h, cols = 198, 111, 10
+        images = [(ep["n"], p) for ep in self.episodes
+                  for p in sorted((self.work / f"Tap{ep['n']:02d}" / "illustrations-dg").glob("scene-*.png"))]
+        sheets = []
+        for start in range(0, len(images), 100):
+            part = images[start:start + 100]
+            sheet = Image.new("RGB", (w * cols, h * -(-len(part) // cols)))
+            for i, (n, path) in enumerate(part):
+                with Image.open(path) as im:
+                    small = im.convert("RGB").resize((w, h))
+                ImageDraw.Draw(small).text((3, 2), f"{n}:{path.stem[6:]}", fill="yellow", stroke_width=1, stroke_fill="black")
+                sheet.paste(small, (i % cols * w, i // cols * h))
+            sheets.append(self.work / f"overview-{start // 100 + 1}.jpg")
+            sheet.save(sheets[-1], quality=85)
+        return sheets
+
     def run(self):
         t0 = time.monotonic()
         with ThreadPoolExecutor(2) as pool:            # voices and images do not depend on each other
@@ -583,6 +602,7 @@ class Runner:
             errors = [str(e) for j in jobs if (e := j.exception())]
         if errors:
             raise Problem("\n".join(errors))
+        print("look once: " + ", ".join(map(str, self.overview())), flush=True)
         if self.args.until == "images":
             return
         self.args.out_dir.mkdir(parents=True, exist_ok=True)

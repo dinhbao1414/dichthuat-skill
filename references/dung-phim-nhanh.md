@@ -84,7 +84,21 @@ python -X utf8 scripts/make_series.py run --work "<output>/work" --episodes 1-3 
 - Cần mở sẵn VOICEVOX nếu dùng giọng này. Ảnh luôn đi qua proxy: mặc định dùng SurfProxyManager; nếu người dùng đưa cổng proxy riêng, thêm `--proxies 40001,40002`.
 - Nếu dừng giữa chừng, sửa nguyên nhân rồi chạy lại đúng lệnh. Phần không đổi được giữ nguyên; tệp bị thay được chuyển vào `TapNN/old`.
 - Sửa lời, cảnh hoặc nhạc: sửa `tapNN.txt` rồi chạy lại. Vẽ lại cảnh người dùng chê: `--redo 2:05,06` (tập 2, cảnh 05 và 06).
+- Xem `work/overview-1.jpg` một lần để tìm ảnh vẽ sai (mặt lạ, nhân vật biến dạng, sai trang phục). Số trên ảnh là `tập:cảnh`, dùng thẳng cho `--redo`. Nếu do mô tả thì sửa mô tả rồi chạy lại.
+- Người đội mũ kín hoặc che mặt mà là nhân vật đã có: ghi tên nhân vật, tả từ phía sau và kính mũ tối màu. Dùng `*` cho cảnh này từng ra búp bê hoạt hình.
 - Log đầy đủ ở `work/logs`. Khi có lỗi, đọc vài dòng cuối đã in ra trước.
 - Nếu kết quả báo một cảnh dài hơn 9 giây, thêm một cảnh ở giữa rồi chạy lại.
 
 Bàn giao: đường dẫn các MP4 và bản Final, thời lượng, và phần nào chưa kiểm được. Script kiểm định dạng, phụ đề, thời lượng và ảnh trùng; không kiểm được độ hay của giọng, nhạc hay nét mặt, nên đừng nói là đã nghe hoặc xem.
+
+## Số đo token
+
+Đo trên cùng 3 tập (89 ảnh), làm lại từ đầu bằng quy trình này, gồm cả một lần vẽ lại ảnh hỏng:
+
+| | Cách cũ | Quy trình này |
+|---|---|---|
+| Lượt gọi | 51–60 | khoảng 14 |
+| Token đọc vào, gồm cache | 5,9–7,2 triệu | khoảng 1,45 triệu (giảm 76–80%) |
+| Token viết ra | 58–66 nghìn | khoảng 21 nghìn (giảm 63–67%) |
+
+Quy theo giá thì giảm khoảng 58–69%, vì phần giảm nhiều nhất là đọc cache. Lần cũ có thêm việc sửa lỗi Muse và proxy; lần đo lại đã biết trước cốt truyện và chạy trong phiên dài sẵn. Nếu một lô 3 tập vượt xa 15 lượt gọi, xem lại phần "Tiết kiệm token" trong `SKILL.md`.

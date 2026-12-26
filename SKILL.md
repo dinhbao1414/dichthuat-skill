@@ -24,6 +24,6 @@ Mỗi lượt gọi công cụ đọc lại toàn bộ hội thoại, nên hội
 
 - Không đọc mã trong `scripts/`, không viết script dựng riêng và không đọc thêm tài liệu khi lệnh đang chạy tốt. Khi lệnh báo lỗi, đọc đúng dòng lỗi, rồi mới tới phần liên quan của log.
 - Gom việc: viết mọi tệp của cả lô trong một lượt, chạy một lệnh nền rồi chờ thông báo xong, không hỏi tiến độ liên tục.
-- Không mở ảnh cảnh hoặc contact sheet đã tạo; script tự kiểm. Mỗi ảnh mở ra nằm lại trong hội thoại đến hết phiên.
+- Sau khi `run` xong, xem `work/overview-1.jpg` đúng một lần (100 cảnh một tờ). Script bắt được ảnh trùng, không bắt được ảnh vẽ sai. Không mở từng ảnh cảnh: mỗi ảnh mở ra nằm lại trong hội thoại đến hết phiên.
 - Mỗi lô tập mới nên chạy trong một phiên mới. `series.json` giữ đủ tên, giọng, trang phục và địa điểm để làm tiếp.
 - Sửa lỗi của `muse2api` hoặc proxy là việc riêng, nên làm ở phiên khác.
